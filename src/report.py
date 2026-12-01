@@ -155,7 +155,7 @@ def write_report(s: dict, path) -> None:
     w("## 10. Deployment\n")
     m = s["metadata"]
     w(f"- **Backend:** `models/smartvitals_classifier.joblib` ({sel}). It takes about {s['latency_ms']} ms per reading on one CPU core.\n"
-      f"- **Browser and edge:** `models/smartvitals_model.json`, {s['portable_kb']:.0f} kB, also copied to `dashboard/src/`. Its largest "
+      f"- **Browser and edge:** `models/smartvitals_model.json`, {s['portable_kb']:.0f} kB, imported directly by the dashboard. Its largest "
       f"probability difference from scikit-learn on 2,000 test rows is {s['export_err']:.1e}. The dashboard runs this same trained model "
       "in local mode, and `tests/test_model_parity.py` checks the Python, JSON and JavaScript paths agree.\n"
       f"- **Reproducibility:** seed {m['seed']}, scikit-learn {m['sklearn_version']}, Python {m['python_version']}. The run took {s['runtime_s']} s.\n")

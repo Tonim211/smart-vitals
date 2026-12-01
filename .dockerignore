@@ -1,15 +1,20 @@
+# Keep the Docker build context small and free of secrets
+.git
 .env
 .env.*
 !.env.example
-data/*.csv
-data/*.db*
 **/__pycache__
+**/*.pyc
+**/.pytest_cache
 **/.ipynb_checkpoints
-.pytest_cache
 .venv
-dashboard/node_modules
-dashboard/dist*
-notebooks
+data
 docs
+notebooks
 tests
+dashboard/node_modules
+dashboard/dist
+dashboard/dist-single
+**/*.db
+**/*.log
 .claude

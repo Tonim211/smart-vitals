@@ -1,14 +1,10 @@
-# Python 3.11+ · install with: pip install -r requirements.txt
+# Runtime: API, model inference and ward simulator — installed in the Docker image
+# Python 3.11+ · pip install -r requirements.txt   (for training/tests/notebook use requirements-dev.txt)
 numpy>=1.26,<3
 pandas>=2.2,<4
-scipy>=1.11
-scikit-learn==1.9.1        # pinned: saved models in models/ are tied to this version (re-run src.train if you change it)
-matplotlib>=3.8
+scikit-learn==1.9.1        # pinned: models/ were trained with this version (re-run python -m src.train if you change it)
 joblib>=1.3
 python-dotenv>=1.0         # reads the git-ignored .env file
-pytest>=8
-
-# backend (Phase 3) — also listed in requirements-api.txt for the container
 fastapi>=0.115
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0
@@ -16,13 +12,3 @@ pyjwt>=2.8
 bcrypt>=4.1
 paho-mqtt>=2.0
 python-multipart>=0.0.9
-httpx>=0.27                # FastAPI TestClient
-amqtt>=0.11                # pure-Python MQTT broker for tests and Docker-free local runs
-
-# notebook
-nbformat>=5.9
-nbconvert>=7.0
-ipykernel>=6.0
-
-# optional: Kaggle download helper (python -m src.download_data)
-kaggle>=1.6

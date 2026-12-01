@@ -8,6 +8,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 // VITE_-prefixed variables to the browser, so server secrets (SV_SECRET_KEY, …) never reach the bundle.
 export default defineConfig(({ mode }) => ({
   envDir: '..',
+  server: { fs: { allow: ['..'] } },   // the dev server may read ../models/smartvitals_model.json
   plugins: [react(), tailwindcss(), ...(mode === 'single' ? [viteSingleFile()] : [])],
   build: mode === 'single' ? { outDir: 'dist-single', assetsInlineLimit: 100_000_000 } : {},
 }));

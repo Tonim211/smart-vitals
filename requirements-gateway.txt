@@ -1,3 +1,0 @@
-# Ward gateway container (simulator/publisher.py + edge.py) — deliberately tiny
-numpy>=1.26,<3
-paho-mqtt>=2.0

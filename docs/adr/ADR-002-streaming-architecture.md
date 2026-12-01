@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Status** | Accepted (Phase 3) |
-| **Date** | 30 Nov 2026 (revised 1 Dec 2026: model and demo ward renamed) |
+| **Date** | 30 Nov 2026 (revised 1 Dec 2026: model, demo ward, one backend image) |
 | **Requirements** | R2 (continuous ingestion), R4 (real-time alerting), R5 (security), R6 (persistence), R9 (resilience), R11 (emerging-technology architecture) |
-| **Evidence** | `tests/test_phase3_*.py` (31 tests), end-to-end run broker → gateway → API → dashboard, `docker-compose.yml` |
+| **Evidence** | `tests/test_api.py`, `test_stream.py`, `test_mqtt.py`, end-to-end run broker → gateway → API → dashboard, `docker-compose.yml` |
 
 ## Context
 
@@ -22,12 +22,12 @@ Ward devices produce one reading per patient per minute. Each reading must be cl
 
 ## Decision
 
-Option **B**, as four containers (`docker-compose.yml`):
+Option **B**, as four services on one private Docker network (`docker-compose.yml`). They use two images: one backend image (root `Dockerfile`) runs both `api` and `gateway`, and `dashboard/Dockerfile` builds the web app.
 
 | Container | Role |
 |---|---|
 | `gateway` | **Edge.** Simulated bedside devices publish `medlink/<ward>/<patient>/vitals` at QoS 1. If the broker is unreachable it buffers readings (store-and-forward) and runs the transparent NEWS2 rule (plus a single-reading override) locally, raising ward alarms itself (`simulator/edge.py`). |
-| `mqtt` | **Eclipse Mosquitto 2.** Not published to the host network. |
+| `mqtt` | **Eclipse Mosquitto 2.** Its config is inline in `docker-compose.yml`, and it is not published to the host network. |
 | `api` | **Cloud.** FastAPI service. Subscribes to MQTT and runs the R9 cleaner → features → trained HistGradientBoosting model (ADR-001) → alert engine → SQLite (WAL). Serves REST (JWT/bcrypt, per-patient RBAC, audit) and a per-clinician WebSocket. |
 | `dashboard` | **React build behind nginx.** Signs in, loads history over REST, then receives live readings and alerts over WebSocket. In local mode it runs the same trained model in the browser from its JSON export. |
 
@@ -61,3 +61,36 @@ Key design rules:
   - It is mitigated by 30-minute expiry, `wss://` in production and not logging query strings.
   - A short-lived WebSocket ticket endpoint would remove the risk entirely.
 - **Synthetic data only (R7).** The architecture is proven on simulated devices. Real devices would need clinical-safety assurance (e.g. DCB0129/DCB0160) before use.
+
+## Interfaces
+
+**MQTT** (gateway → API), QoS 1, topic `medlink/<ward>/<patientId>/vitals`:
+```
+{ msgId, deviceId, patientId, seq, ts (ISO-8601 UTC), hr_bpm, spo2_pct, resp_bpm, sbp_mmhg, dbp_mmhg, temp_c,
+  glucose_mmol_l?, on_oxygen, avpu, backfill? }      // a missing vital is null, never 0
+```
+Demo faults travel the other way, on `medlink/control/faults`.
+
+**REST** (`/api`, JWT bearer unless stated):
+
+| Method and path | Purpose |
+|---|---|
+| `POST /auth/token` | Sign in. Takes a form (username, password) and returns a JWT. No token needed. |
+| `GET /me` | Who is signed in |
+| `GET /patients`, `GET /patients/{id}` | Assigned patients; 403 otherwise (audited) |
+| `GET /patients/{id}/readings?minutes=` | History (R6) |
+| `GET`, `PUT /patients/{id}/thresholds` | Per-patient limits (R10) |
+| `GET /alerts`, `POST /alerts/{id}/ack`, `POST /alerts/{id}/escalate` | Alerts (R4) |
+| `GET /audit`, `GET /model` | Audit log, model card |
+| `POST /ingest` | HTTP ingest. Takes an `X-Device-Key` header instead of a JWT. |
+| `POST /sim/faults` | Demo fault injection, sent over MQTT |
+| `GET /health` | Liveness and MQTT status. No token needed. |
+
+**WebSocket** `ws://<api>/ws/vitals?token=<JWT>`. Each clinician receives events for their own patients only:
+```
+{ type: "reading" | "alert" | "audit" | "thresholds", patient_id, data, created?, backfill? }
+reading.data = { msgId, patientId, ts (epoch ms), hr, spo2, rr, sbp, dbp, temp, glu, o2, avpu, news2,
+                 flags { late, frozen[], rejected[], missing[] },
+                 prediction { label, model, modelLabel, ruleLabel, pCritical, attribution { hr, spo2, … } } }
+```
+

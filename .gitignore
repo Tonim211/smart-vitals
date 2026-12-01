@@ -1,29 +1,36 @@
-# Secrets — never commit
+# Secrets and local configuration — never commit
 .env
 .env.*
 !.env.example
 kaggle.json
 
-# Raw data is downloaded, not redistributed (see data/DATA_CARD.md)
+# Downloaded data and local databases (re-create with python -m src.download_data)
 data/**/*.csv
 data/**/*.zip
 data/hospital_deterioration/
-data/*.db
-data/*.db-*
 *.db
-
-# Local AI-tool configuration must not be submitted
-.claude/
+*.db-*
 
 # Python
 __pycache__/
 *.py[cod]
-.ipynb_checkpoints/
 .pytest_cache/
+.ipynb_checkpoints/
 .venv/
 venv/
+*.egg-info/
 
-# Dashboard build output
-dashboard/node_modules/
-dashboard/dist/
-dashboard/dist-single/
+# Node / dashboard build output
+node_modules/
+dist/
+dist-single/
+
+# Editors, OS and logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Assistant tooling — not part of the project
+.claude/

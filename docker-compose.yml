@@ -1,47 +1,75 @@
-# Smart Vitals — full stack:  docker compose up --build
-#   dashboard → http://localhost:8080      API docs → http://localhost:8000/docs
-# Secrets come from .env (create it with:  python -m app.make_env).  Nothing secret is stored here.
+# Smart Vitals — full stack in one command:
+#   python -m app.make_env --password "<choose one>"     # once: creates the git-ignored .env
+#   docker compose up --build -d
+#   dashboard → http://localhost:8080     API → http://localhost:8000/docs
+# Configuration and secrets come from .env (never hard-coded here). See README → "Run with Docker".
 name: smart-vitals
 
-services:
-  mqtt:
-    image: eclipse-mosquitto:2
-    volumes:
-      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - mqtt-data:/mosquitto/data
-    restart: unless-stopped
+x-backend: &backend
+  build: .                                  # Dockerfile at the repository root (API + simulator)
+  restart: unless-stopped
+  networks: [ward]
 
-  api:
-    build: { context: ., dockerfile: Dockerfile.api }
+services:
+  mqtt:                                     # Eclipse Mosquitto broker — internal only (no host port)
+    image: eclipse-mosquitto:2
+    configs:
+      - source: mosquitto
+        target: /mosquitto/config/mosquitto.conf
+    restart: unless-stopped
+    networks: [ward]
+
+  api:                                      # FastAPI + trained model + alerting + SQLite
+    <<: *backend
     env_file: .env
     environment:
       SV_MQTT_HOST: mqtt
       SV_DATABASE_URL: sqlite:////srv/data/smartvitals.db
       SV_CORS_ORIGINS: http://localhost:8080,http://localhost:5173
     volumes:
-      - api-data:/srv/data
+      - api-data:/srv/data                  # readings, alerts and audit survive restarts (R6)
     ports: ["8000:8000"]
     depends_on: [mqtt]
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,sys,urllib.request; h=json.load(urllib.request.urlopen('http://localhost:8000/api/health')); sys.exit(0 if h.get('mqtt') else 1)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 6
 
-  gateway:
-    build: { context: ., dockerfile: Dockerfile.gateway }
+  gateway:                                  # simulated ward devices → MQTT, with edge fallback
+    <<: *backend
+    command: ["python", "-m", "simulator.publisher"]
     environment:
       SV_MQTT_HOST: mqtt
-      SV_SIM_INTERVAL: "2"        # real seconds per simulated minute (60 = real time)
-      SV_SIM_BACKFILL: "180"      # minutes of history replayed at start-up
+      SV_SIM_INTERVAL: "2"                  # real seconds per simulated minute (60 = real time)
+      SV_SIM_BACKFILL: "180"                # minutes of history replayed at start-up
     depends_on:
-      api: { condition: service_healthy }   # API must be subscribed before the backfill is published
-    restart: unless-stopped
+      api: { condition: service_healthy }   # the API must be subscribed before the backfill is sent
 
-  dashboard:
+  dashboard:                                # React build served by nginx
     build:
-      context: ./dashboard
-      args: { VITE_SV_API_URL: "http://localhost:8000", VITE_SV_DEMO_AUTH: "${VITE_SV_DEMO_AUTH:-}" }
+      context: .                            # repository root, so the build can read models/
+      dockerfile: dashboard/Dockerfile
+      args:
+        VITE_SV_API_URL: http://localhost:8000
+        VITE_SV_DEMO_AUTH: ${VITE_SV_DEMO_AUTH:-}
     ports: ["8080:80"]
     depends_on: [api]
     restart: unless-stopped
+    networks: [ward]
+
+configs:
+  mosquitto:                                # demo broker: anonymous, reachable only on the ward network.
+    content: |                              # production: TLS on 8883, per-gateway credentials, topic ACLs (ADR-002)
+      listener 1883
+      allow_anonymous true
+      persistence false
+      log_dest stdout
+      log_type warning
+
+networks:
+  ward: {}
 
 volumes:
-  mqtt-data:
   api-data:

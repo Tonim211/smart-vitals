@@ -95,10 +95,11 @@ def test_json_export_matches_scikit_learn(sample_dataset):
     assert doc["features"] == FEATURES and doc["tau"] == meta["critical_threshold_tau"]
 
 
-@needs_model
-def test_dashboard_bundles_the_same_model():
-    dash = ROOT / "dashboard" / "src" / "smartvitals_model.json"
-    assert dash.exists() and dash.read_bytes() == MODEL_JSON.read_bytes(), "re-run python -m src.train to refresh the dashboard copy"
+def test_dashboard_imports_the_single_exported_model():
+    """No copies to drift out of sync: the dashboard imports models/smartvitals_model.json directly."""
+    src = (ROOT / "dashboard" / "src" / "SmartVitalsDashboard.jsx").read_text()
+    assert "from '../../models/smartvitals_model.json'" in src
+    assert not (ROOT / "dashboard" / "src" / "smartvitals_model.json").exists(), "no copy of the model inside the dashboard"
 
 
 @needs_model

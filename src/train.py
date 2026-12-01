@@ -116,7 +116,7 @@ def _proba(model, X) -> np.ndarray:
 
 
 def run(data_dir: str | Path | None = None, seed: int = SEED, out_root: Path = ROOT, fast: bool = False,
-        verbose: bool = True, export_dashboard: bool = True) -> dict:
+        verbose: bool = True) -> dict:
     log = print if verbose else (lambda *a, **k: None)
     t_start = time.time()
     results_dir, models_dir = out_root / "docs" / "results", out_root / "models"
@@ -269,16 +269,12 @@ def run(data_dir: str | Path | None = None, seed: int = SEED, out_root: Path = R
     importance = (pd.DataFrame({"feature": FEATURES, "importance_mean": pi.importances_mean, "importance_std": pi.importances_std})
                   .sort_values("importance_mean", ascending=False).reset_index(drop=True))
 
-    # 11 · artefacts: deployed model (joblib + portable JSON), comparison models that fit the size budget
+    # 11 · artefacts: the deployed model only (joblib for the API, portable JSON for the browser/edge) + metadata.
+    #      Comparison models are evaluated above but not saved — nothing uses them at run time.
     for stale in list(models_dir.glob("*.joblib")) + list(models_dir.glob("*.json")):
         stale.unlink()
-    file_names = {"Logistic Regression": "logreg_pipeline.joblib", "HistGradientBoosting": "hist_gradient_boosting.joblib"}
-    file_names[selected] = "smartvitals_classifier.joblib"
-    saved = {}
-    for n in trained:
-        if n == selected or (n in file_names and size_mb[n] <= EDGE_SIZE_LIMIT_MB):
-            joblib.dump(fitted[n], models_dir / file_names[n], compress=3)
-            saved[n] = file_names[n]
+    joblib.dump(model, models_dir / "smartvitals_classifier.joblib", compress=3)
+    saved = {selected: "smartvitals_classifier.joblib"}
     one = Xt.iloc[[0]]
     lat = []
     for _ in range(200):
@@ -292,10 +288,7 @@ def run(data_dir: str | Path | None = None, seed: int = SEED, out_root: Path = R
         "dataset": data_report["dataset"], "licence": data_report["licence"],
         "label_rule": f"Critical: deterioration within {CRITICAL_HORIZON_H} h or ongoing; Warning: in {CRITICAL_HORIZON_H}–{WARNING_HORIZON_H} h; else Normal",
         "test": {k: results[policy_name]["test"][k] for k in ("critical_recall", "critical_precision", "macro_f1", "false_critical_per_patient_day")}})
-    paths = [models_dir / "smartvitals_model.json"]
-    if export_dashboard and (out_root / "dashboard" / "src").exists():
-        paths.append(out_root / "dashboard" / "src" / "smartvitals_model.json")
-    json_bytes = export_model.save(portable, *paths)
+    json_bytes = export_model.save(portable, models_dir / "smartvitals_model.json")   # the dashboard imports this file
     ref = export_model.predict_proba_json(portable, Xt.iloc[:2000].to_numpy())
     export_err = float(np.abs(ref - pt[:2000]).max())
     log(f"Portable export: {json_bytes / 1e3:.0f} kB, max |Δp| vs scikit-learn on 2,000 test rows = {export_err:.2e}")

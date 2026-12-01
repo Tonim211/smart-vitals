@@ -63,7 +63,7 @@ The model is decision support. In a real deployment, NEWS2-mandated escalation w
 
 **The same model runs in three places.**
 - **API:** scikit-learn joblib.
-- **Browser prototype:** `smartvitals_model.json` evaluated by `dashboard/src/model.js`.
+- **Browser prototype:** `models/smartvitals_model.json`, imported by the dashboard and evaluated by `dashboard/src/model.js`.
 - **Any edge device:** the same JSON.
 
 `tests/test_model_parity.py` checks that the three give identical features and probabilities, to within 10⁻⁴ of scikit-learn.

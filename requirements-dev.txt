@@ -1,0 +1,11 @@
+# Everything for local development: training, tests, notebook · pip install -r requirements-dev.txt
+-r requirements.txt
+scipy>=1.11                # signal filters in the R9 fault-test simulator
+matplotlib>=3.8            # result figures
+pytest>=8
+httpx>=0.27                # FastAPI TestClient
+amqtt>=0.11                # pure-Python MQTT broker for tests and Docker-free runs
+nbformat>=5.9
+nbconvert>=7.0
+ipykernel>=6.0
+kaggle>=1.6                # optional: python -m src.download_data via the Kaggle API

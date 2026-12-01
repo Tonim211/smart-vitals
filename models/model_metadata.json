@@ -209,13 +209,12 @@
     "HistGradientBoosting": 1.39
   },
   "saved_files": {
-    "Logistic Regression": "logreg_pipeline.joblib",
     "HistGradientBoosting": "smartvitals_classifier.joblib"
   },
-  "single_reading_latency_ms": 6.47,
+  "single_reading_latency_ms": 7.58,
   "portable_json_kb": 809.4,
   "portable_max_abs_diff": 3.5410445726746786e-06,
   "sklearn_version": "1.9.1",
   "python_version": "3.13.18",
-  "created_utc": "2026-12-01T11:13:20+00:00"
+  "created_utc": "2026-12-01T14:09:38+00:00"
 }

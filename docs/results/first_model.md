@@ -64,8 +64,8 @@
 
 | Model | Macro-F1 | Critical recall | Critical precision | Warning recall | Size | Fit | Edge-deployable | Best settings |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Logistic Regression | 0.638 | 89.2% | 92.8% | 69.2% | 0.0 MB | 4.6 s | yes | `{'C': 1.0}` |
-| Random Forest | 0.697 | 91.4% | 92.1% | 28.1% | 41.9 MB | 79.4 s | no — too large for the edge | `{'max_depth': 18, 'min_samples_leaf': 5, 'n_estimators': 150}` |
+| Logistic Regression | 0.638 | 89.2% | 92.8% | 69.2% | 0.0 MB | 5.4 s | yes | `{'C': 1.0}` |
+| Random Forest | 0.697 | 91.4% | 92.1% | 28.1% | 41.9 MB | 89.5 s | no — too large for the edge | `{'max_depth': 18, 'min_samples_leaf': 5, 'n_estimators': 150}` |
 | HistGradientBoosting | 0.656 | 91.8% | 91.0% | 57.2% | 1.39 MB | 20.4 s | yes | `{'learning_rate': 0.05, 'max_leaf_nodes': 31}` |
 
 HistGradientBoosting was selected. Random Forest scored higher on validation but fails the deployability rule, so it is reported as a comparison model only.
@@ -178,9 +178,9 @@ With outcome-based labels, NEWS2 fires on many hours that are not followed by de
 
 ## 10. Deployment
 
-- **Backend:** `models/smartvitals_classifier.joblib` (HistGradientBoosting). It takes about 6.47 ms per reading on one CPU core.
-- **Browser and edge:** `models/smartvitals_model.json`, 809 kB, also copied to `dashboard/src/`. Its largest probability difference from scikit-learn on 2,000 test rows is 3.5e-06. The dashboard runs this same trained model in local mode, and `tests/test_model_parity.py` checks the Python, JSON and JavaScript paths agree.
-- **Reproducibility:** seed 42, scikit-learn 1.9.1, Python 3.13.18. The run took 236.8 s.
+- **Backend:** `models/smartvitals_classifier.joblib` (HistGradientBoosting). It takes about 7.58 ms per reading on one CPU core.
+- **Browser and edge:** `models/smartvitals_model.json`, 809 kB, imported directly by the dashboard. Its largest probability difference from scikit-learn on 2,000 test rows is 3.5e-06. The dashboard runs this same trained model in local mode, and `tests/test_model_parity.py` checks the Python, JSON and JavaScript paths agree.
+- **Reproducibility:** seed 42, scikit-learn 1.9.1, Python 3.13.18. The run took 261.1 s.
 
 ## 11. Limitations
 

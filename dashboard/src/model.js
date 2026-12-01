@@ -2,7 +2,7 @@
  * model.js — runs the trained Smart Vitals model in the browser (local mode) with no server.
  *
  * JavaScript twin of src/features.py (stream_features) and src/export_model.py (predict_proba_json).
- * The model itself is smartvitals_model.json, exported by `python -m src.train` from the
+ * The model itself is models/smartvitals_model.json, exported by `python -m src.train` from the
  * HistGradientBoosting classifier trained on the Kaggle deterioration dataset (CC BY 4.0, simulated).
  * tests/test_model_parity.py runs this file under Node and checks it matches Python exactly.
  *

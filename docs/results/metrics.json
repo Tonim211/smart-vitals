@@ -1237,15 +1237,15 @@
       "importance_std": 0.0006035418105236265
     }
   ],
-  "latency_ms": 6.47,
+  "latency_ms": 7.58,
   "sizes_mb": {
     "Logistic Regression": 0.0,
     "Random Forest": 41.9,
     "HistGradientBoosting": 1.39
   },
   "fit_s": {
-    "Logistic Regression": 4.6,
-    "Random Forest": 79.4,
+    "Logistic Regression": 5.4,
+    "Random Forest": 89.5,
     "HistGradientBoosting": 20.4
   },
   "bootstrap_ci": {
@@ -1321,7 +1321,7 @@
   "portable_kb": 809.4,
   "export_err": 3.5410445726746786e-06,
   "mask_rate": 0.05,
-  "runtime_s": 236.8,
+  "runtime_s": 261.1,
   "metadata": {
     "selected_model": "HistGradientBoosting",
     "model_file": "smartvitals_classifier.joblib",
@@ -1533,14 +1533,13 @@
       "HistGradientBoosting": 1.39
     },
     "saved_files": {
-      "Logistic Regression": "logreg_pipeline.joblib",
       "HistGradientBoosting": "smartvitals_classifier.joblib"
     },
-    "single_reading_latency_ms": 6.47,
+    "single_reading_latency_ms": 7.58,
     "portable_json_kb": 809.4,
     "portable_max_abs_diff": 3.5410445726746786e-06,
     "sklearn_version": "1.9.1",
     "python_version": "3.13.18",
-    "created_utc": "2026-12-01T11:13:20+00:00"
+    "created_utc": "2026-12-01T14:09:38+00:00"
   }
 }

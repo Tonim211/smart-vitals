@@ -173,7 +173,7 @@ def test_training_pipeline_end_to_end(sample_dataset, tmp_path):
     from src import export_model
     from src.train import run
 
-    s = run(sample_dataset, out_root=tmp_path, fast=True, verbose=False, export_dashboard=False)
+    s = run(sample_dataset, out_root=tmp_path, fast=True, verbose=False)
     meta = json.loads((tmp_path / "models" / "model_metadata.json").read_text())
     assert meta["selected_model"] in export_model.EXPORTABLE and meta["feature_columns"] == FEATURES
     assert 0 < meta["critical_threshold_tau"] < 1 and meta["deployment_policy"]["id"] in s["policies"]
@@ -207,6 +207,6 @@ def test_no_personal_patient_names_in_source():
     """Patients are 'Patient N' everywhere — the old demo names must never come back."""
     old = re.compile(r"Evelyn|Ramirez|Marcus Vance|Daniel Okoro|Grace Whitaker|Ibrahim Haddad")
     files = [p for p in ROOT.rglob("*") if p.suffix in {".py", ".jsx", ".js", ".md", ".json", ".ipynb", ".yml"}
-             and not {"node_modules", "dist", "dist-single", ".git"} & set(p.parts) and p.name != "test_phase2.py"]
+             and not {"node_modules", "dist", "dist-single", ".git"} & set(p.parts) and p.name != "test_pipeline.py"]
     hits = [str(p.relative_to(ROOT)) for p in files if old.search(p.read_text(errors="ignore"))]
     assert not hits, f"personal names found in {hits}"

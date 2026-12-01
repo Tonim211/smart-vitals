@@ -2,7 +2,7 @@
 
 Per patient we keep a small in-memory state (recent message IDs, the latest sensor time, frozen-run
 counters and a ~3.5-hour buffer of cleaned readings — enough for the model's 3-hour trend features). Every packet goes through the *same* rules,
-in the *same* order, as the batch cleaner the model was trained on — ``tests/test_phase3_stream.py``
+in the *same* order, as the batch cleaner the model was trained on — ``tests/test_stream.py``
 asserts the two produce identical values and flags (no training/serving skew).
 """
 from __future__ import annotations

@@ -10,66 +10,124 @@ bedside devices ─► ward gateway ──MQTT──► FastAPI service ──We
                                           SQLite · JWT/RBAC · audit        same model in-browser
 ```
 
-## 1. Quick start
+---
 
-### Train the model (Kaggle data)
+## 1. Run with Docker (recommended)
+
+Docker runs four services on one private network:
+
+| Service | What it is | Address on your computer |
+|---|---|---|
+| `dashboard` | Clinician web app (nginx) | http://localhost:8080 |
+| `api` | FastAPI + trained model + alerting + SQLite | http://localhost:8000 (docs at `/docs`) |
+| `gateway` | Simulated ward devices, publishing over MQTT | internal only |
+| `mqtt` | Eclipse Mosquitto broker | internal only |
+
+### Before you start
+- Install **Docker Desktop** and start it, so the whale icon shows "running". On Windows, keep the default WSL 2 setting.
+- You need **Python 3** only for step 2, and no packages. There's also a Docker-only alternative in step 2.
+- Ports **8080** and **8000** must be free.
+
+### Step 1 · Get the code
 ```bash
-pip install -r requirements.txt
-python -m src.download_data      # Kaggle API (keys in .env) or the author's checksum-verified mirror → data/hospital_deterioration/
-python -m src.train              # ≈ 4 min: trains, evaluates, writes models/ and docs/results/first_model.md
+git clone https://github.com/Tonim211/smart-vitals.git
+cd smart-vitals
 ```
-A trained model is already included in `models/`, so you only need these steps to reproduce it. `data/DATA_CARD.md` documents the dataset's provenance, licence and label mapping.
+Or download the ZIP from GitHub (**Code → Download ZIP**), unzip it, and open a terminal in the folder. On Windows, use PowerShell.
 
-### Clinician sign-in
-The dashboard opens on a **sign-in page**. There are two demo accounts:
+### Step 2 · Create your private settings file (`.env`)
+```bash
+python -m app.make_env --password "Choose-A-Demo-Password"
+```
+This writes `.env`, which git ignores and which must never be committed. It contains:
+- random secret keys;
+- the demo password for both clinician accounts;
+- a salted hash of that password for the dashboard's offline mode.
 
+**If it fails:**
+- On Windows, if `python` isn't found, try `py -m app.make_env --password "…"`.
+- With no Python at all, run it inside a container instead:
+  - PowerShell: `docker run --rm -v "${PWD}:/w" -w /w python:3.12-slim python -m app.make_env --password "Choose-A-Demo-Password"`
+  - macOS/Linux: `docker run --rm -v "$PWD:/w" -w /w python:3.12-slim python -m app.make_env --password "Choose-A-Demo-Password"`
+
+### Step 3 · Build and start everything
+```bash
+docker compose up --build -d
+```
+The first build takes a few minutes while it downloads base images and packages; later starts take seconds. `-d` runs it in the background.
+
+### Step 4 · Check it works
+```bash
+docker compose ps
+```
+All four services should be **running**, and `api` should say **(healthy)** after about 20–30 s.
+
+Then:
+1. **Check the API.** Open http://localhost:8000/api/health. You should see `"status": "ok"` and `"mqtt": true`.
+2. **Check the gateway.** Run `docker compose logs -f gateway` and wait for `Live: 1 simulated minute every 2.0 s`. Press Ctrl+C to stop watching (the services keep running).
+3. **Sign in.** Open http://localhost:8080. The sign-in page shows **"API reachable"**. Sign in as `aisha.rahman` or `tom.whitfield` with the password from step 2.
+4. **Trigger an alert.** On Monitor, click **Acute deterioration**. A **Critical** alert pops up within a few seconds.
+
+### Step 5 · Stop
+```bash
+docker compose down          # stop and remove the containers (stored readings are kept)
+docker compose down -v       # …and also delete the stored readings, alerts and audit log
+```
+Start again later with `docker compose up -d`. Add `--build` after changing code.
+
+### Useful extras
+```bash
+docker compose logs -f api            # follow the API log (Ctrl+C to stop following)
+docker compose stop mqtt              # demo R11: the gateway logs EDGE ALERT and buffers readings…
+docker compose start mqtt             # …then flushes the backlog in order
+docker compose restart api            # demo R6: data survives a restart
+```
+
+### Troubleshooting
+| Problem | Fix |
+|---|---|
+| `env file .env not found` | Do step 2 first, in the same folder as `docker-compose.yml`. |
+| `port is already allocated` | Something else is using 8080 or 8000. Stop it, or change the left-hand number in `ports:` in `docker-compose.yml`. For the API, also change `VITE_SV_API_URL`. |
+| Sign-in says "API not reachable" | Wait until `docker compose ps` shows `api (healthy)`, then refresh. |
+| "Incorrect username or password" | Use the password from step 2. If you've changed `.env`, rebuild: `docker compose up --build -d`. |
+| Anything else | `docker compose logs api` usually shows the reason. |
+
+---
+
+## 2. Run without Docker
+```bash
+pip install -r requirements-dev.txt
+python -m app.make_env --password "Choose-A-Demo-Password"
+python -m simulator.dev_broker                      # terminal 1 · local MQTT broker
+uvicorn app.main:app --port 8000                    # terminal 2 · API
+python -m simulator.publisher --interval 2          # terminal 3 · ward gateway
+cd dashboard && npm install && npm run dev          # terminal 4 · dashboard on http://localhost:5173
+```
+The dashboard also works **on its own**: choose *Offline demo* on the sign-in page. It simulates the ward and runs the same trained model in the browser.
+
+## 3. Clinician sign-in
 | Username | Clinician | Sees |
 |---|---|---|
 | `aisha.rahman` | Dr Aisha Rahman, Ward 4 | Patients 1–3 |
 | `tom.whitfield` | Dr Tom Whitfield, Ward 2 | Patients 4–5 |
 
-Both use **one demo password, which you choose**. It is never stored in source code.
-```bash
-python -m app.make_env --password "<your demo password>"   # or omit --password for a random one (printed once)
-```
-This writes the git-ignored `.env`:
-- `SV_DEMO_PASSWORD` is used by the API for **Live API** sign-in (bcrypt, 30-minute JWT, 5-attempt lockout, audit).
-- `VITE_SV_DEMO_AUTH` is a salted PBKDF2 hash only, used for **Offline demo** sign-in when no server is running.
+**One demo password works for both accounts.** You choose it in step 2, and it is never stored in the code.
+- **Live API:** the server checks the password with bcrypt, issues a 30-minute JWT, locks the account after 5 failed attempts, and audits every sign-in.
+- **Offline demo:** the dashboard holds only a salted PBKDF2 hash of the password.
 
-The page detects whether the API is reachable and picks the mode automatically.
-
-### Run the whole system with Docker
-```bash
-python -m app.make_env --password "<your demo password>"
-docker compose up --build
-```
-- **Dashboard:** http://localhost:8080. Sign in with one of the accounts above.
-- **API docs:** http://localhost:8000/docs.
-
-### Run without Docker (four terminals)
-```bash
-python -m app.make_env
-python -m simulator.dev_broker                        # 1 · local MQTT broker
-uvicorn app.main:app --port 8000                      # 2 · API (loads models/ and .env)
-python -m simulator.publisher --interval 2            # 3 · ward gateway: 3 h backfill, then 1 simulated minute every 2 s
-cd dashboard && npm install && npm run dev            # 4 · dashboard on http://localhost:5173
-```
-The dashboard also works **on its own**: choose *Offline demo* on the sign-in page. It simulates the ward and runs the same trained model in the browser.
-
-### Demo moves (10-minute demo)
+## 4. Demo moves (10-minute demo)
 | Show | How | Requirement |
 |---|---|---|
 | Status, five vitals, ECG and trends | Monitor view. Patient 1 is stable, Patient 2 slowly deteriorating, Patient 3 critical | R1, R2, R8 |
-| ML classification and why | Status panel (deterioration risk vs τ) and the *Why this status* bars | R3 |
-| Critical alert in seconds | *Acute deterioration* button: a toast with patient ID, vitals and time; auto-escalates after 5 min | R4 |
-| Sign-in and access control | Sign in as `aisha.rahman` (Patients 1–3), sign out, sign in as `tom.whitfield` (Patients 4–5). Settings → *Test access* gives a real 403 from the API | R5 |
-| History and audit | Records view: audit log and CSV export. Restart the API and the data persists | R6 |
-| Faulty data handled | Dropout, delayed, frozen, impossible and duplicate buttons; events listed under the buttons | R9 |
+| ML classification and why | Status bar (deterioration risk vs τ) and *Why this status* | R3 |
+| Critical alert in seconds | *Acute deterioration*: a toast with patient ID, vitals and time; auto-escalates after 5 min | R4 |
+| Sign-in and access control | Sign in as each clinician. Settings → *Test access* gives a real 403, which is audited | R5 |
+| History and audit | Records view: audit log and CSV export. `docker compose restart api` and the data persists | R6 |
+| Faulty data handled | Dropout, delayed, frozen, impossible and duplicate buttons | R9 |
 | Custom limits | Settings → Alert limits → Save; a breach raises a Warning | R10 |
-| Edge fallback | `docker compose stop mqtt`: the gateway logs EDGE ALERT and buffers readings. `start` flushes them | R11 |
+| Edge fallback | `docker compose stop mqtt` / `start mqtt` | R11 |
 
-## 2. Model (summary)
-
+## 5. Model (summary)
 **Model and labels**
 - **Model:** HistGradientBoosting with 20 causal features (current vitals, plus 1 h and 3 h trends). It is Critical when P(Critical) ≥ τ = 0.20.
 - **Labels:** taken from each patient's recorded deterioration time.
@@ -85,40 +143,54 @@ The dashboard also works **on its own**: choose *Offline demo* on the sign-in pa
 | False Critical alerts per patient-day | 0.70 | 2.80 |
 | Deteriorations flagged ≥ 3 h ahead | 95.9 % | 77.0 % |
 
-The full comparison is in `docs/results/first_model.md`, the decision in `docs/adr/ADR-001-reading-classifier.md`, and the walkthrough in `notebooks/01_first_model.ipynb`.
-
-## 3. Tests
+**To reproduce:**
 ```bash
+pip install -r requirements-dev.txt
+python -m src.download_data     # Kaggle API or the author's checksum-verified mirror
+python -m src.train             # ≈ 4 min
+```
+
+**Where to read more:**
+- Details: `docs/results/first_model.md`
+- Decision: `docs/adr/ADR-001-reading-classifier.md`
+- Walkthrough: `notebooks/01_first_model.ipynb`
+- Data provenance: `data/DATA_CARD.md`
+
+## 6. Tests
+```bash
+pip install -r requirements-dev.txt
 pytest -q        # 63 tests
 ```
 They cover:
 - the Kaggle adapter, outcome labels and NEWS2;
-- R9 resilience and streaming/batch cleaner parity;
+- R9 resilience and streaming/batch parity;
 - the leakage-free split and causal features;
-- training end to end (on a small Kaggle-format sample);
-- **model parity:** Python features = live-stream features, and scikit-learn = JSON export = the dashboard's JavaScript (via Node);
-- API security (401 / 403 / 429, device key, JWT kept out of server logs), WebSocket routing, thresholds and restart-safety;
-- MQTT end to end and the edge fallback;
-- sign-in: the browser's hash check matches Python, lockout works, and no password or hash appears in source;
-- repository hygiene: no `.claude` files and no personal names.
+- training end to end;
+- **model parity:** Python = JSON export = the dashboard's JavaScript;
+- API security (401 / 403 / 429, device key, JWT kept out of logs), WebSocket routing, thresholds and restart-safety;
+- MQTT and the edge fallback;
+- sign-in;
+- repository hygiene: no `.claude` files, no personal names, no secrets in source.
 
-## 4. Repository layout
+## 7. Repository layout
 | Path | What it is |
 |---|---|
-| `src/` | Data and ML: `data_loader.py` (Kaggle adapter), `download_data.py` (checksum-verified download), `labelling.py` (outcome labels, NEWS2), `cleaning.py` (R9), `features.py` (shared feature definitions), `train.py`, `evaluate.py`, `export_model.py` (portable JSON), `report.py` |
-| `app/` | FastAPI service: `main.py`, `service.py` (pipeline, alert engine, audit), `stream.py` (live cleaner + model), `db.py`, `security.py`, `realtime.py`, `seed.py`, `config.py`, `make_env.py` |
-| `simulator/` | `ward.py` (Patients 1–5, live), `publisher.py` (MQTT gateway), `edge.py` (offline NEWS2 fallback), `generator.py` (R9 fault-test cohorts), `dev_broker.py` |
-| `models/` | `smartvitals_classifier.joblib` (API), `smartvitals_model.json` (browser/edge), `model_metadata.json` |
-| `dashboard/` | React + Tailwind dashboard (black/crimson theme). `src/model.js` runs the trained model in the browser |
-| `notebooks/` | `01_first_model.ipynb` (executed) |
-| `docs/` | `results/` (generated), `adr/` (ADR-001 classifier, ADR-002 architecture) |
-| `data/` | `DATA_CARD.md`. The downloaded dataset is git-ignored |
-| `deploy/`, `Dockerfile.*`, `docker-compose.yml` | Containers: mqtt, api, gateway, dashboard |
+| `app/` | FastAPI service: routes, auth, WebSocket (`main.py`), pipeline and alerting (`service.py`), live cleaner and model (`stream.py`), `db.py`, `security.py`, `realtime.py`, `seed.py`, `config.py`, `make_env.py` |
+| `src/` | Data and ML: Kaggle loader and download, cleaning (R9), labels and NEWS2, features, split, training, evaluation, portable model export, report |
+| `simulator/` | `ward.py` (Patients 1–5), `publisher.py` (MQTT gateway), `edge.py` (offline NEWS2 fallback), `generator.py` (R9 fault-test data), `dev_broker.py` |
+| `models/` | `smartvitals_classifier.joblib` (API), `smartvitals_model.json` (browser and edge), `model_metadata.json` |
+| `dashboard/` | React + Tailwind app. `src/model.js` runs the trained model and `src/auth.js` handles offline sign-in |
 | `tests/` | pytest suite |
+| `docs/` | `adr/` (architecture decisions) and `results/` (generated model evaluation) |
+| `data/` | `DATA_CARD.md`. The downloaded dataset is git-ignored |
+| `notebooks/` | `01_first_model.ipynb` (executed) |
+| `Dockerfile`, `dashboard/Dockerfile`, `docker-compose.yml` | Containers. One backend image runs both `api` and `gateway` |
+| `requirements.txt` / `requirements-dev.txt` | Runtime (Docker image) / development (training, tests, notebook) |
 
-## 5. Security and data protection
-- **Secrets** live only in the git-ignored `.env`. The API refuses to start in production without them.
-- **Clinicians:** passwords are hashed with bcrypt, sessions use 30-minute JWTs, and every patient route checks the clinician is assigned (403 otherwise, audited). 5 failed logins trigger a lockout.
+## 8. Security and data protection
+- **Secrets** live only in the git-ignored `.env` (template: `.env.example`). Nothing secret is in the code, the compose file or the images.
+- **API:** bcrypt passwords, 30-minute JWTs, per-patient access checks (403, audited), login lockout, and the JWT redacted from server logs.
+- **Containers:** they run as an unprivileged user. The MQTT broker is reachable only on the internal Docker network.
 - **Data:** the training data is simulated (CC BY 4.0) and downloaded, not committed. Demo patients are synthetic and numbered.
 
 ## Attribution

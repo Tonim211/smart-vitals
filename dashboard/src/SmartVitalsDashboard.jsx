@@ -17,7 +17,7 @@
  *
  * Classification (R3) uses the TRAINED model in both modes:
  *   • Local (default) — the HistGradientBoosting model trained on the Kaggle deterioration dataset
- *     runs in the browser from smartvitals_model.json (model.js = JavaScript twin of the Python
+ *     runs in the browser from models/smartvitals_model.json (model.js = JavaScript twin of the Python
  *     pipeline; tests/test_model_parity.py checks they agree). Readings come from a seeded simulator.
  *   • Live API — sign in to the FastAPI service. History/alerts/audit over REST, live readings over
  *     ws://<host>/ws/vitals?token=<JWT>; the server runs the same model and is the source of truth.
@@ -32,7 +32,7 @@ import {
   Database, Download, Droplets, Eye, EyeOff, Gauge, HeartPulse, Info, KeyRound, LayoutGrid, Lock, LogIn, LogOut, MonitorDot, Pause,
   Play, RotateCcw, Save, Settings2, ShieldCheck, Siren, Snowflake, Thermometer, TimerReset, TriangleAlert, Wind, WifiOff, X, Zap,
 } from 'lucide-react';
-import MODEL from './smartvitals_model.json';
+import MODEL from '../../models/smartvitals_model.json';   // the one exported model (python -m src.train)
 import { attribution as modelAttribution, classify as modelClassify } from './model.js';
 import { createLoginGuard, verifyDemoPassword } from './auth.js';
 
