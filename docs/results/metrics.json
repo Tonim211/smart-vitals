@@ -1,0 +1,1546 @@
+{
+  "data_report": {
+    "source": "kaggle",
+    "dataset": "tarekmasryo/hospital-deterioration-dataset",
+    "url": "https://www.kaggle.com/datasets/tarekmasryo/hospital-deterioration-dataset",
+    "mirror": "https://github.com/tarekmasryo/hospital-deterioration-dataset",
+    "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+    "citation": "Masryo, T. (2025) Hospital Deterioration Dataset \u2014 Simulated Early Warning Benchmark. Kaggle. CC BY 4.0.",
+    "folder": "data/hospital_deterioration",
+    "sha256": {
+      "patients.csv": "b8bf8e3161e73cdc2c955ee6ae81a7113e9f8a5b93341bcac1ee6bdcf99d6c2e",
+      "vitals_timeseries.csv": "adf1c2253ca43c858a63f2892df3be47159693ad1028ba3b5b0535d20542fb05"
+    },
+    "sha256_matches_published": true,
+    "n_rows": 417866,
+    "n_patients": 10000,
+    "readings_per_patient_median": 42.0,
+    "deterioration_event_rate": 0.1938,
+    "columns_used": [
+      "deterioration_hour",
+      "diastolic_bp",
+      "heart_rate",
+      "hour_from_admission",
+      "oxygen_device",
+      "respiratory_rate",
+      "spo2_pct",
+      "systolic_bp",
+      "temperature_c"
+    ],
+    "columns_dropped": "labs, latent risk scores (baseline_risk_score, sepsis_risk_score), nurse_alert, mobility_score, oxygen_flow",
+    "assumptions": [
+      "AVPU (consciousness) not recorded \u2014 assumed Alert for NEWS2",
+      "on_oxygen = oxygen_device != 'none' (nasal, mask, HFNC and NIV all count as supplemental O2)",
+      "glucose not recorded \u2014 left missing (not a model feature)",
+      "hour_from_admission mapped to timestamps from a fixed synthetic date"
+    ]
+  },
+  "quality_report": {
+    "rows_in": 417866,
+    "duplicates_dropped": 0,
+    "impossible_values_rejected": {
+      "dbp>=sbp": 1234
+    },
+    "late_packets_reordered": 0,
+    "frozen_values_excluded": {},
+    "frozen_rule_applied": false,
+    "readings_with_missing_vitals": 1234,
+    "rows_out": 417866,
+    "corrupt_records_excluded": 1234
+  },
+  "n_features": 20,
+  "features": [
+    "hr_bpm",
+    "spo2_pct",
+    "resp_bpm",
+    "sbp_mmhg",
+    "dbp_mmhg",
+    "temp_c",
+    "on_oxygen",
+    "pulse_pressure",
+    "map_mmhg",
+    "shock_index",
+    "hr_bpm_d1h",
+    "spo2_pct_d1h",
+    "resp_bpm_d1h",
+    "sbp_mmhg_d1h",
+    "temp_c_d1h",
+    "hr_bpm_d3h",
+    "spo2_pct_d3h",
+    "resp_bpm_d3h",
+    "sbp_mmhg_d3h",
+    "temp_c_d3h"
+  ],
+  "label_distribution": {
+    "train": {
+      "Normal": 252050,
+      "Warning": 7537,
+      "Critical": 31755
+    },
+    "val": {
+      "Normal": 53457,
+      "Warning": 1716,
+      "Critical": 7545
+    },
+    "test": {
+      "Normal": 53694,
+      "Warning": 1677,
+      "Critical": 7201
+    }
+  },
+  "split_patients": {
+    "train": 7000,
+    "val": 1500,
+    "test": 1500
+  },
+  "hours": {
+    "train": 291342,
+    "val": 62718,
+    "test": 62572
+  },
+  "selected": "HistGradientBoosting",
+  "best_overall": "Random Forest",
+  "deployable": [
+    "Logistic Regression",
+    "HistGradientBoosting"
+  ],
+  "operating_point": {
+    "tau": 0.2,
+    "val_critical_recall": 0.9516,
+    "val_critical_precision": 0.8161,
+    "target_recall": 0.95
+  },
+  "policy": "model",
+  "policy_name": "Model @ \u03c4",
+  "policy_validation": {
+    "model": {
+      "critical_recall": 0.9516,
+      "critical_precision": 0.8161,
+      "false_critical_per_patient_day": 0.6192,
+      "macro_f1": 0.6403
+    },
+    "model+override": {
+      "critical_recall": 0.9588,
+      "critical_precision": 0.7372,
+      "false_critical_per_patient_day": 0.9869,
+      "macro_f1": 0.6241
+    },
+    "model+floor+override": {
+      "critical_recall": 0.9727,
+      "critical_precision": 0.544,
+      "false_critical_per_patient_day": 2.3542,
+      "macro_f1": 0.5189
+    }
+  },
+  "policies": {
+    "model": "Model @ \u03c4",
+    "model+override": "Model @ \u03c4 + single-reading NEWS2 \u2265 9",
+    "model+floor+override": "Model @ \u03c4 + NEWS2 rule floor + NEWS2 \u2265 9"
+  },
+  "results": {
+    "Majority baseline": {
+      "params": {},
+      "val": {
+        "n": 62718,
+        "accuracy": 0.8523,
+        "balanced_accuracy": 0.3333,
+        "macro_precision": 0.2841,
+        "macro_recall": 0.3333,
+        "macro_f1": 0.3068,
+        "weighted_precision": 0.7265,
+        "weighted_recall": 0.8523,
+        "weighted_f1": 0.7844,
+        "critical_recall": 0.0,
+        "critical_precision": 0.0,
+        "critical_f1": 0.0,
+        "critical_missed_as_normal": 7545,
+        "per_class": {
+          "Normal": {
+            "precision": 0.8523390414235148,
+            "recall": 1.0,
+            "f1": 0.9202840542285345,
+            "support": 53457
+          },
+          "Warning": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1716
+          },
+          "Critical": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7545
+          }
+        },
+        "confusion_matrix": [
+          [
+            53457,
+            0,
+            0
+          ],
+          [
+            1716,
+            0,
+            0
+          ],
+          [
+            7545,
+            0,
+            0
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0,
+        "false_critical_per_patient_day": 0.0
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.8581,
+        "balanced_accuracy": 0.3333,
+        "macro_precision": 0.286,
+        "macro_recall": 0.3333,
+        "macro_f1": 0.3079,
+        "weighted_precision": 0.7364,
+        "weighted_recall": 0.8581,
+        "weighted_f1": 0.7926,
+        "critical_recall": 0.0,
+        "critical_precision": 0.0,
+        "critical_f1": 0.0,
+        "critical_missed_as_normal": 7201,
+        "per_class": {
+          "Normal": {
+            "precision": 0.8581154510004475,
+            "recall": 1.0,
+            "f1": 0.9236406172053739,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            53694,
+            0,
+            0
+          ],
+          [
+            1677,
+            0,
+            0
+          ],
+          [
+            7201,
+            0,
+            0
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0,
+        "false_critical_per_patient_day": 0.0
+      }
+    },
+    "NEWS2 rule": {
+      "params": {},
+      "val": {
+        "n": 62718,
+        "accuracy": 0.7193,
+        "balanced_accuracy": 0.636,
+        "macro_precision": 0.522,
+        "macro_recall": 0.636,
+        "macro_f1": 0.5264,
+        "weighted_precision": 0.8988,
+        "weighted_recall": 0.7193,
+        "weighted_f1": 0.7823,
+        "critical_recall": 0.921,
+        "critical_precision": 0.5477,
+        "critical_f1": 0.6869,
+        "critical_missed_as_normal": 123,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9758131344520407,
+            "recall": 0.7049030061544793,
+            "f1": 0.8185244317009329,
+            "support": 53457
+          },
+          "Warning": {
+            "precision": 0.04240035041611914,
+            "recall": 0.28205128205128205,
+            "f1": 0.07371868098393115,
+            "support": 1716
+          },
+          "Critical": {
+            "precision": 0.54772601875936,
+            "recall": 0.9210072895957587,
+            "f1": 0.6869315935152234,
+            "support": 7545
+          }
+        },
+        "confusion_matrix": [
+          [
+            37682,
+            10458,
+            5317
+          ],
+          [
+            811,
+            484,
+            421
+          ],
+          [
+            123,
+            473,
+            6949
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0915,
+        "false_critical_per_patient_day": 2.1957
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.7058,
+        "balanced_accuracy": 0.6301,
+        "macro_precision": 0.498,
+        "macro_recall": 0.6301,
+        "macro_f1": 0.5036,
+        "weighted_precision": 0.8923,
+        "weighted_recall": 0.7058,
+        "weighted_f1": 0.7679,
+        "critical_recall": 0.9161,
+        "critical_precision": 0.4743,
+        "critical_f1": 0.625,
+        "critical_missed_as_normal": 142,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9748731831681867,
+            "recall": 0.6907848176705033,
+            "f1": 0.8086024787172583,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.04473956861636997,
+            "recall": 0.28324388789505067,
+            "f1": 0.07727346673173906,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.4743313201035375,
+            "recall": 0.9161227607276767,
+            "f1": 0.6250414515135724,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            37091,
+            9680,
+            6923
+          ],
+          [
+            814,
+            475,
+            388
+          ],
+          [
+            142,
+            462,
+            6597
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.1168,
+        "false_critical_per_patient_day": 2.8042
+      },
+      "confusion_png": "confusion_news2_rule.png"
+    },
+    "Logistic Regression": {
+      "params": {
+        "C": 1.0
+      },
+      "val": {
+        "n": 62718,
+        "accuracy": 0.7716,
+        "balanced_accuracy": 0.7802,
+        "macro_precision": 0.6661,
+        "macro_recall": 0.7802,
+        "macro_f1": 0.6378,
+        "weighted_precision": 0.9564,
+        "weighted_recall": 0.7716,
+        "weighted_f1": 0.8443,
+        "critical_recall": 0.8917,
+        "critical_precision": 0.928,
+        "critical_f1": 0.9095,
+        "critical_missed_as_normal": 40,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9884740299382189,
+            "recall": 0.7572254335260116,
+            "f1": 0.8575332598932294,
+            "support": 53457
+          },
+          "Warning": {
+            "precision": 0.08176620513880278,
+            "recall": 0.6917249417249417,
+            "f1": 0.14624530277829115,
+            "support": 1716
+          },
+          "Critical": {
+            "precision": 0.928,
+            "recall": 0.891716368455931,
+            "f1": 0.9094964515038865,
+            "support": 7545
+          }
+        },
+        "confusion_matrix": [
+          [
+            40479,
+            12553,
+            425
+          ],
+          [
+            432,
+            1187,
+            97
+          ],
+          [
+            40,
+            777,
+            6728
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0083,
+        "false_critical_per_patient_day": 0.1998
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.7649,
+        "balanced_accuracy": 0.7784,
+        "macro_precision": 0.6634,
+        "macro_recall": 0.7784,
+        "macro_f1": 0.6326,
+        "weighted_precision": 0.9571,
+        "weighted_recall": 0.7649,
+        "weighted_f1": 0.8403,
+        "critical_recall": 0.8836,
+        "critical_precision": 0.9222,
+        "critical_f1": 0.9025,
+        "critical_missed_as_normal": 37,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9892541707556428,
+            "recall": 0.7509591388237047,
+            "f1": 0.8537912634721664,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.0787956008583691,
+            "recall": 0.7006559332140727,
+            "f1": 0.14166013623485443,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.9221739130434783,
+            "recall": 0.8836272739897236,
+            "f1": 0.9024891851641728,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            40322,
+            12936,
+            436
+          ],
+          [
+            401,
+            1175,
+            101
+          ],
+          [
+            37,
+            801,
+            6363
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0086,
+        "false_critical_per_patient_day": 0.206
+      }
+    },
+    "Random Forest": {
+      "params": {
+        "max_depth": 18,
+        "min_samples_leaf": 5,
+        "n_estimators": 150
+      },
+      "val": {
+        "n": 62718,
+        "accuracy": 0.9283,
+        "balanced_accuracy": 0.7154,
+        "macro_precision": 0.6874,
+        "macro_recall": 0.7154,
+        "macro_f1": 0.6969,
+        "weighted_precision": 0.9424,
+        "weighted_recall": 0.9283,
+        "weighted_f1": 0.9349,
+        "critical_recall": 0.9136,
+        "critical_precision": 0.9209,
+        "critical_f1": 0.9172,
+        "critical_missed_as_normal": 441,
+        "per_class": {
+          "Normal": {
+            "precision": 0.970196527380271,
+            "recall": 0.9511944179433938,
+            "f1": 0.9606015094410911,
+            "support": 53457
+          },
+          "Warning": {
+            "precision": 0.17109458023379384,
+            "recall": 0.28146853146853146,
+            "f1": 0.21282220753469927,
+            "support": 1716
+          },
+          "Critical": {
+            "precision": 0.9209084836339345,
+            "recall": 0.9135851557322731,
+            "f1": 0.9172322022621424,
+            "support": 7545
+          }
+        },
+        "confusion_matrix": [
+          [
+            50848,
+            2129,
+            480
+          ],
+          [
+            1121,
+            483,
+            112
+          ],
+          [
+            441,
+            211,
+            6893
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0094,
+        "false_critical_per_patient_day": 0.2265
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.9294,
+        "balanced_accuracy": 0.7046,
+        "macro_precision": 0.6797,
+        "macro_recall": 0.7046,
+        "macro_f1": 0.6884,
+        "weighted_precision": 0.9433,
+        "weighted_recall": 0.9294,
+        "weighted_f1": 0.936,
+        "critical_recall": 0.9189,
+        "critical_precision": 0.9186,
+        "critical_f1": 0.9188,
+        "critical_missed_as_normal": 379,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9713710366838276,
+            "recall": 0.952285171527545,
+            "f1": 0.9617334223618256,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.14908424908424908,
+            "recall": 0.2426952892069171,
+            "f1": 0.18470614930791923,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.9186450090240178,
+            "recall": 0.9189001527565616,
+            "f1": 0.9187725631768953,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            51132,
+            2118,
+            444
+          ],
+          [
+            1128,
+            407,
+            142
+          ],
+          [
+            379,
+            205,
+            6617
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0094,
+        "false_critical_per_patient_day": 0.2248
+      }
+    },
+    "HistGradientBoosting": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 31
+      },
+      "val": {
+        "n": 62718,
+        "accuracy": 0.8251,
+        "balanced_accuracy": 0.7702,
+        "macro_precision": 0.662,
+        "macro_recall": 0.7702,
+        "macro_f1": 0.6564,
+        "weighted_precision": 0.9495,
+        "weighted_recall": 0.8251,
+        "weighted_f1": 0.8764,
+        "critical_recall": 0.9184,
+        "critical_precision": 0.9098,
+        "critical_f1": 0.9141,
+        "critical_missed_as_normal": 163,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9825190497534738,
+            "recall": 0.8200983968423219,
+            "f1": 0.8939914556929759,
+            "support": 53457
+          },
+          "Warning": {
+            "precision": 0.0936844113718756,
+            "recall": 0.5722610722610723,
+            "f1": 0.16101000163961304,
+            "support": 1716
+          },
+          "Critical": {
+            "precision": 0.9097951680672269,
+            "recall": 0.9183565275016567,
+            "f1": 0.9140558010685311,
+            "support": 7545
+          }
+        },
+        "confusion_matrix": [
+          [
+            43840,
+            9047,
+            570
+          ],
+          [
+            617,
+            982,
+            117
+          ],
+          [
+            163,
+            453,
+            6929
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.011,
+        "false_critical_per_patient_day": 0.2629
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.8239,
+        "balanced_accuracy": 0.7626,
+        "macro_precision": 0.6549,
+        "macro_recall": 0.7626,
+        "macro_f1": 0.651,
+        "weighted_precision": 0.9493,
+        "weighted_recall": 0.8239,
+        "weighted_f1": 0.8757,
+        "critical_recall": 0.9221,
+        "critical_precision": 0.893,
+        "critical_f1": 0.9073,
+        "critical_missed_as_normal": 114,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9837440186038191,
+            "recall": 0.8193652922114203,
+            "f1": 0.8940619411477808,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.0879585173804494,
+            "recall": 0.5462134764460346,
+            "f1": 0.1515176577619717,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.8929532006455083,
+            "recall": 0.9220941535897792,
+            "f1": 0.9072897451663592,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            43995,
+            9051,
+            648
+          ],
+          [
+            613,
+            916,
+            148
+          ],
+          [
+            114,
+            447,
+            6640
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0127,
+        "false_critical_per_patient_day": 0.3053
+      },
+      "confusion_png": "confusion_histgradientboosting.png"
+    },
+    "Model @ \u03c4": {
+      "params": {
+        "tau": 0.2
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.8213,
+        "balanced_accuracy": 0.746,
+        "macro_precision": 0.6195,
+        "macro_recall": 0.746,
+        "macro_f1": 0.6324,
+        "weighted_precision": 0.938,
+        "weighted_recall": 0.8213,
+        "weighted_f1": 0.8683,
+        "critical_recall": 0.9522,
+        "critical_precision": 0.7905,
+        "critical_f1": 0.8639,
+        "critical_missed_as_normal": 93,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9844931580842636,
+            "recall": 0.8146720303944575,
+            "f1": 0.891567984020545,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.08345658144939784,
+            "recall": 0.4710793082886106,
+            "f1": 0.14179305393520597,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.7905234032741526,
+            "recall": 0.9522288571031801,
+            "f1": 0.8638740157480315,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            43743,
+            8425,
+            1526
+          ],
+          [
+            596,
+            790,
+            291
+          ],
+          [
+            93,
+            251,
+            6857
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.029,
+        "false_critical_per_patient_day": 0.6969
+      },
+      "confusion_png": "confusion_deployed_policy.png"
+    },
+    "Model @ \u03c4 + single-reading NEWS2 \u2265 9": {
+      "params": {
+        "tau": 0.2
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.8096,
+        "balanced_accuracy": 0.7383,
+        "macro_precision": 0.586,
+        "macro_recall": 0.7383,
+        "macro_f1": 0.6095,
+        "weighted_precision": 0.9266,
+        "weighted_recall": 0.8096,
+        "weighted_f1": 0.854,
+        "critical_recall": 0.9588,
+        "critical_precision": 0.687,
+        "critical_f1": 0.8004,
+        "critical_missed_as_normal": 75,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9850154656890824,
+            "recall": 0.8006667411628859,
+            "f1": 0.8833252858566454,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.08606511208741692,
+            "recall": 0.4555754323196184,
+            "f1": 0.1447792306234603,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.6869651741293532,
+            "recall": 0.9587557283710596,
+            "f1": 0.8004173671091531,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            42991,
+            7891,
+            2812
+          ],
+          [
+            579,
+            764,
+            334
+          ],
+          [
+            75,
+            222,
+            6904
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0503,
+        "false_critical_per_patient_day": 1.2067
+      }
+    },
+    "Model @ \u03c4 + NEWS2 rule floor + NEWS2 \u2265 9": {
+      "params": {
+        "tau": 0.2
+      },
+      "test": {
+        "n": 62572,
+        "accuracy": 0.6447,
+        "balanced_accuracy": 0.684,
+        "macro_precision": 0.5057,
+        "macro_recall": 0.684,
+        "macro_f1": 0.4953,
+        "weighted_precision": 0.9041,
+        "weighted_recall": 0.6447,
+        "weighted_f1": 0.7208,
+        "critical_recall": 0.9731,
+        "critical_precision": 0.4758,
+        "critical_f1": 0.6391,
+        "critical_missed_as_normal": 17,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9881570556618384,
+            "recall": 0.6060453681975639,
+            "f1": 0.7513073593073593,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.05317508214309663,
+            "recall": 0.4728682170542636,
+            "f1": 0.09559975889089813,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.47576045627376423,
+            "recall": 0.9730592973198167,
+            "f1": 0.6390624287473209,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            32541,
+            13943,
+            7210
+          ],
+          [
+            373,
+            793,
+            511
+          ],
+          [
+            17,
+            177,
+            7007
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.1234,
+        "false_critical_per_patient_day": 2.9615
+      }
+    }
+  },
+  "order": [
+    "Majority baseline",
+    "NEWS2 rule",
+    "Logistic Regression",
+    "Random Forest",
+    "HistGradientBoosting",
+    "Model @ \u03c4",
+    "Model @ \u03c4 + single-reading NEWS2 \u2265 9",
+    "Model @ \u03c4 + NEWS2 rule floor + NEWS2 \u2265 9"
+  ],
+  "short": {
+    "Model @ \u03c4": "HistGradientBoosting @ \u03c4=0.2",
+    "Model @ \u03c4 + single-reading NEWS2 \u2265 9": "@ \u03c4 + NEWS2 \u2265 9 override",
+    "Model @ \u03c4 + NEWS2 rule floor + NEWS2 \u2265 9": "@ \u03c4 + NEWS2 floor + override"
+  },
+  "slices": {
+    "by_sex": [
+      {
+        "sex": "F",
+        "n": 28971,
+        "critical_n": 3515,
+        "critical_recall": 0.9516,
+        "macro_f1": 0.638,
+        "accuracy": 0.8244
+      },
+      {
+        "sex": "M",
+        "n": 33601,
+        "critical_n": 3686,
+        "critical_recall": 0.9528,
+        "macro_f1": 0.6275,
+        "accuracy": 0.8186
+      }
+    ],
+    "by_age_band": [
+      {
+        "age_band": "18\u201344",
+        "n": 23216,
+        "critical_n": 2414,
+        "critical_recall": 0.9569,
+        "macro_f1": 0.6729,
+        "accuracy": 0.8784
+      },
+      {
+        "age_band": "45\u201364",
+        "n": 18425,
+        "critical_n": 1922,
+        "critical_recall": 0.9558,
+        "macro_f1": 0.6311,
+        "accuracy": 0.827
+      },
+      {
+        "age_band": "65\u201379",
+        "n": 11391,
+        "critical_n": 1531,
+        "critical_recall": 0.9517,
+        "macro_f1": 0.6163,
+        "accuracy": 0.7806
+      },
+      {
+        "age_band": "80+",
+        "n": 9540,
+        "critical_n": 1334,
+        "critical_recall": 0.9393,
+        "macro_f1": 0.5756,
+        "accuracy": 0.7197
+      }
+    ],
+    "by_admission_type": [
+      {
+        "admission_type": "ED",
+        "n": 40576,
+        "critical_n": 4837,
+        "critical_recall": 0.9543,
+        "macro_f1": 0.6354,
+        "accuracy": 0.8246
+      },
+      {
+        "admission_type": "Elective",
+        "n": 16786,
+        "critical_n": 1728,
+        "critical_recall": 0.9387,
+        "macro_f1": 0.6229,
+        "accuracy": 0.8109
+      },
+      {
+        "admission_type": "Transfer",
+        "n": 5210,
+        "critical_n": 636,
+        "critical_recall": 0.9733,
+        "macro_f1": 0.636,
+        "accuracy": 0.8292
+      }
+    ]
+  },
+  "robustness": {
+    "one vital missing per reading": {
+      "deployed": {
+        "n": 62572,
+        "accuracy": 0.8242,
+        "balanced_accuracy": 0.7059,
+        "macro_precision": 0.5922,
+        "macro_recall": 0.7059,
+        "macro_f1": 0.6113,
+        "weighted_precision": 0.9254,
+        "weighted_recall": 0.8242,
+        "weighted_f1": 0.8649,
+        "critical_recall": 0.9381,
+        "critical_precision": 0.7236,
+        "critical_f1": 0.817,
+        "critical_missed_as_normal": 186,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9790324366212776,
+            "recall": 0.8235184564383358,
+            "f1": 0.8945670095792998,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.0739593657086224,
+            "recall": 0.3559928443649374,
+            "f1": 0.12247409990768283,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.7236207820032137,
+            "recall": 0.9380641577558673,
+            "f1": 0.8170053217223029,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            44218,
+            7215,
+            2261
+          ],
+          [
+            761,
+            597,
+            319
+          ],
+          [
+            186,
+            260,
+            6755
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0412,
+        "false_critical_per_patient_day": 0.9896
+      },
+      "news2_rule_lower_bound": {
+        "n": 62572,
+        "accuracy": 0.7401,
+        "balanced_accuracy": 0.6269,
+        "macro_precision": 0.5239,
+        "macro_recall": 0.6269,
+        "macro_f1": 0.5305,
+        "weighted_precision": 0.8978,
+        "weighted_recall": 0.7401,
+        "weighted_f1": 0.7994,
+        "critical_recall": 0.859,
+        "critical_precision": 0.5565,
+        "critical_f1": 0.6755,
+        "critical_missed_as_normal": 277,
+        "per_class": {
+          "Normal": {
+            "precision": 0.9701945430074636,
+            "recall": 0.738387901813983,
+            "f1": 0.8385663976987913,
+            "support": 53694
+          },
+          "Warning": {
+            "precision": 0.04484516616314199,
+            "recall": 0.28324388789505067,
+            "f1": 0.07743092346564512,
+            "support": 1677
+          },
+          "Critical": {
+            "precision": 0.5565452091767881,
+            "recall": 0.8590473545340925,
+            "f1": 0.6754749945402927,
+            "support": 7201
+          }
+        },
+        "confusion_matrix": [
+          [
+            39647,
+            9379,
+            4668
+          ],
+          [
+            941,
+            475,
+            261
+          ],
+          [
+            277,
+            738,
+            6186
+          ]
+        ],
+        "false_critical_per_patient_hour": 0.0788,
+        "false_critical_per_patient_day": 1.8906
+      }
+    }
+  },
+  "lead_time": {
+    "Deployed policy": {
+      "events": 295,
+      "flagged_by_event_hour": 1.0,
+      "flagged_at_least_1h_before": 0.9966,
+      "flagged_at_least_3h_before": 0.9593,
+      "median_lead_h": 6.0,
+      "iqr_lead_h": [
+        5.0,
+        8.0
+      ],
+      "missed": 0,
+      "horizon_h": 12
+    },
+    "NEWS2 rule": {
+      "events": 295,
+      "flagged_by_event_hour": 0.9525,
+      "flagged_at_least_1h_before": 0.9254,
+      "flagged_at_least_3h_before": 0.7695,
+      "median_lead_h": 5.0,
+      "iqr_lead_h": [
+        3.0,
+        9.0
+      ],
+      "missed": 14,
+      "horizon_h": 12
+    },
+    "Deployed policy (Warning or Critical)": {
+      "events": 295,
+      "flagged_by_event_hour": 1.0,
+      "flagged_at_least_1h_before": 1.0,
+      "flagged_at_least_3h_before": 0.9966,
+      "median_lead_h": 11.0,
+      "iqr_lead_h": [
+        9.0,
+        12.0
+      ],
+      "missed": 0,
+      "horizon_h": 12
+    }
+  },
+  "lead_curves": {
+    "Deployed policy": {
+      "0": 1.0,
+      "1": 0.9966,
+      "2": 0.9898,
+      "3": 0.9593,
+      "4": 0.9051,
+      "5": 0.7593,
+      "6": 0.5763,
+      "7": 0.4271,
+      "8": 0.3153
+    },
+    "NEWS2 rule": {
+      "0": 0.9525,
+      "1": 0.9254,
+      "2": 0.8576,
+      "3": 0.7695,
+      "4": 0.6475,
+      "5": 0.5492,
+      "6": 0.4136,
+      "7": 0.3424,
+      "8": 0.2949
+    }
+  },
+  "importance": [
+    {
+      "feature": "spo2_pct",
+      "importance_mean": 0.040466032937500354,
+      "importance_std": 0.004235497327023907
+    },
+    {
+      "feature": "spo2_pct_d3h",
+      "importance_mean": 0.018933243008003697,
+      "importance_std": 0.0014906387941445525
+    },
+    {
+      "feature": "resp_bpm",
+      "importance_mean": 0.015533545585615349,
+      "importance_std": 0.0016273484493821461
+    },
+    {
+      "feature": "hr_bpm_d3h",
+      "importance_mean": 0.008543831537850165,
+      "importance_std": 0.0009435045568930663
+    },
+    {
+      "feature": "shock_index",
+      "importance_mean": 0.005313146218616694,
+      "importance_std": 0.0014557626623129176
+    },
+    {
+      "feature": "sbp_mmhg_d3h",
+      "importance_mean": 0.004378653969520374,
+      "importance_std": 0.0013629977159091186
+    },
+    {
+      "feature": "temp_c_d3h",
+      "importance_mean": 0.004186851968399186,
+      "importance_std": 0.00034012603849545303
+    },
+    {
+      "feature": "resp_bpm_d3h",
+      "importance_mean": 0.0025729421343228197,
+      "importance_std": 0.0011319282489752778
+    },
+    {
+      "feature": "temp_c_d1h",
+      "importance_mean": 0.0015033601046033462,
+      "importance_std": 0.0007475680956723591
+    },
+    {
+      "feature": "hr_bpm_d1h",
+      "importance_mean": 0.0006435674809792902,
+      "importance_std": 0.0009452627663140396
+    },
+    {
+      "feature": "resp_bpm_d1h",
+      "importance_mean": 0.00043206509078173025,
+      "importance_std": 0.0008847647725534349
+    },
+    {
+      "feature": "sbp_mmhg_d1h",
+      "importance_mean": 0.0003374268375100797,
+      "importance_std": 0.0009014197386174114
+    },
+    {
+      "feature": "spo2_pct_d1h",
+      "importance_mean": -0.00037084748127704794,
+      "importance_std": 0.0009403735815646409
+    },
+    {
+      "feature": "sbp_mmhg",
+      "importance_mean": -0.0010293505861298069,
+      "importance_std": 0.0011611836277563244
+    },
+    {
+      "feature": "temp_c",
+      "importance_mean": -0.001161252348192998,
+      "importance_std": 0.0012666507663110622
+    },
+    {
+      "feature": "hr_bpm",
+      "importance_mean": -0.0024699853842622852,
+      "importance_std": 0.0006035418105236265
+    }
+  ],
+  "latency_ms": 6.47,
+  "sizes_mb": {
+    "Logistic Regression": 0.0,
+    "Random Forest": 41.9,
+    "HistGradientBoosting": 1.39
+  },
+  "fit_s": {
+    "Logistic Regression": 4.6,
+    "Random Forest": 79.4,
+    "HistGradientBoosting": 20.4
+  },
+  "bootstrap_ci": {
+    "NEWS2 rule": {
+      "critical_recall_ci": [
+        0.902,
+        0.93
+      ],
+      "macro_f1_ci": [
+        0.486,
+        0.519
+      ]
+    },
+    "HistGradientBoosting": {
+      "critical_recall_ci": [
+        0.911,
+        0.932
+      ],
+      "macro_f1_ci": [
+        0.641,
+        0.66
+      ],
+      "vs_reference": "NEWS2 rule",
+      "critical_recall_diff_ci": [
+        -0.009,
+        0.02
+      ],
+      "macro_f1_diff_ci": [
+        0.134,
+        0.159
+      ]
+    },
+    "Model @ \u03c4": {
+      "critical_recall_ci": [
+        0.945,
+        0.96
+      ],
+      "macro_f1_ci": [
+        0.619,
+        0.643
+      ],
+      "vs_reference": "NEWS2 rule",
+      "critical_recall_diff_ci": [
+        0.022,
+        0.05
+      ],
+      "macro_f1_diff_ci": [
+        0.118,
+        0.139
+      ]
+    }
+  },
+  "ablation": [
+    {
+      "features": "Current vitals only",
+      "n_features": 10,
+      "val_macro_f1": 0.6065,
+      "val_critical_recall": 0.8897,
+      "test_macro_f1": 0.593,
+      "test_critical_recall": 0.8935,
+      "test_critical_precision": 0.7811
+    },
+    {
+      "features": "+ 1 h and 3 h trends (deployed)",
+      "n_features": 20,
+      "val_macro_f1": 0.6564,
+      "val_critical_recall": 0.9184,
+      "test_macro_f1": 0.651,
+      "test_critical_recall": 0.9221,
+      "test_critical_precision": 0.893
+    }
+  ],
+  "portable_kb": 809.4,
+  "export_err": 3.5410445726746786e-06,
+  "mask_rate": 0.05,
+  "runtime_s": 236.8,
+  "metadata": {
+    "selected_model": "HistGradientBoosting",
+    "model_file": "smartvitals_classifier.joblib",
+    "portable_model_file": "smartvitals_model.json",
+    "classes": [
+      "Critical",
+      "Normal",
+      "Warning"
+    ],
+    "feature_columns": [
+      "hr_bpm",
+      "spo2_pct",
+      "resp_bpm",
+      "sbp_mmhg",
+      "dbp_mmhg",
+      "temp_c",
+      "on_oxygen",
+      "pulse_pressure",
+      "map_mmhg",
+      "shock_index",
+      "hr_bpm_d1h",
+      "spo2_pct_d1h",
+      "resp_bpm_d1h",
+      "sbp_mmhg_d1h",
+      "temp_c_d1h",
+      "hr_bpm_d3h",
+      "spo2_pct_d3h",
+      "resp_bpm_d3h",
+      "sbp_mmhg_d3h",
+      "temp_c_d3h"
+    ],
+    "n_features": 20,
+    "critical_threshold_tau": 0.2,
+    "operating_point": {
+      "tau": 0.2,
+      "val_critical_recall": 0.9516,
+      "val_critical_precision": 0.8161,
+      "target_recall": 0.95
+    },
+    "label_rule": "Critical: deterioration within 6 h or ongoing; Warning: in 6\u201312 h; else Normal",
+    "deployment_policy": {
+      "id": "model",
+      "name": "Model @ \u03c4",
+      "unambiguous_critical_news2": 9,
+      "use_override": false,
+      "use_rule_floor": false,
+      "description": "final class = model at \u03c4; NEWS2 is still shown to clinicians and runs at the ward gateway when the cloud is unreachable"
+    },
+    "policy_validation": {
+      "model": {
+        "critical_recall": 0.9516,
+        "critical_precision": 0.8161,
+        "false_critical_per_patient_day": 0.6192,
+        "macro_f1": 0.6403
+      },
+      "model+override": {
+        "critical_recall": 0.9588,
+        "critical_precision": 0.7372,
+        "false_critical_per_patient_day": 0.9869,
+        "macro_f1": 0.6241
+      },
+      "model+floor+override": {
+        "critical_recall": 0.9727,
+        "critical_precision": 0.544,
+        "false_critical_per_patient_day": 2.3542,
+        "macro_f1": 0.5189
+      }
+    },
+    "test_metrics_deployment_policy": {
+      "n": 62572,
+      "accuracy": 0.8213,
+      "balanced_accuracy": 0.746,
+      "macro_precision": 0.6195,
+      "macro_recall": 0.746,
+      "macro_f1": 0.6324,
+      "weighted_precision": 0.938,
+      "weighted_recall": 0.8213,
+      "weighted_f1": 0.8683,
+      "critical_recall": 0.9522,
+      "critical_precision": 0.7905,
+      "critical_f1": 0.8639,
+      "critical_missed_as_normal": 93,
+      "per_class": {
+        "Normal": {
+          "precision": 0.9844931580842636,
+          "recall": 0.8146720303944575,
+          "f1": 0.891567984020545,
+          "support": 53694
+        },
+        "Warning": {
+          "precision": 0.08345658144939784,
+          "recall": 0.4710793082886106,
+          "f1": 0.14179305393520597,
+          "support": 1677
+        },
+        "Critical": {
+          "precision": 0.7905234032741526,
+          "recall": 0.9522288571031801,
+          "f1": 0.8638740157480315,
+          "support": 7201
+        }
+      },
+      "confusion_matrix": [
+        [
+          43743,
+          8425,
+          1526
+        ],
+        [
+          596,
+          790,
+          291
+        ],
+        [
+          93,
+          251,
+          6857
+        ]
+      ],
+      "false_critical_per_patient_hour": 0.029,
+      "false_critical_per_patient_day": 0.6969
+    },
+    "test_metrics_selected": {
+      "n": 62572,
+      "accuracy": 0.8213,
+      "balanced_accuracy": 0.746,
+      "macro_precision": 0.6195,
+      "macro_recall": 0.746,
+      "macro_f1": 0.6324,
+      "weighted_precision": 0.938,
+      "weighted_recall": 0.8213,
+      "weighted_f1": 0.8683,
+      "critical_recall": 0.9522,
+      "critical_precision": 0.7905,
+      "critical_f1": 0.8639,
+      "critical_missed_as_normal": 93,
+      "per_class": {
+        "Normal": {
+          "precision": 0.9844931580842636,
+          "recall": 0.8146720303944575,
+          "f1": 0.891567984020545,
+          "support": 53694
+        },
+        "Warning": {
+          "precision": 0.08345658144939784,
+          "recall": 0.4710793082886106,
+          "f1": 0.14179305393520597,
+          "support": 1677
+        },
+        "Critical": {
+          "precision": 0.7905234032741526,
+          "recall": 0.9522288571031801,
+          "f1": 0.8638740157480315,
+          "support": 7201
+        }
+      },
+      "confusion_matrix": [
+        [
+          43743,
+          8425,
+          1526
+        ],
+        [
+          596,
+          790,
+          291
+        ],
+        [
+          93,
+          251,
+          6857
+        ]
+      ],
+      "false_critical_per_patient_hour": 0.029,
+      "false_critical_per_patient_day": 0.6969
+    },
+    "data_source": {
+      "source": "kaggle",
+      "dataset": "tarekmasryo/hospital-deterioration-dataset",
+      "url": "https://www.kaggle.com/datasets/tarekmasryo/hospital-deterioration-dataset",
+      "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+      "n_rows": 417866,
+      "n_patients": 10000,
+      "sha256_matches_published": true
+    },
+    "split_patients": {
+      "train": 7000,
+      "val": 1500,
+      "test": 1500
+    },
+    "seed": 42,
+    "params": {
+      "Logistic Regression": {
+        "C": 1.0
+      },
+      "Random Forest": {
+        "max_depth": 18,
+        "min_samples_leaf": 5,
+        "n_estimators": 150
+      },
+      "HistGradientBoosting": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 31
+      }
+    },
+    "model_sizes_mb": {
+      "Logistic Regression": 0.0,
+      "Random Forest": 41.9,
+      "HistGradientBoosting": 1.39
+    },
+    "saved_files": {
+      "Logistic Regression": "logreg_pipeline.joblib",
+      "HistGradientBoosting": "smartvitals_classifier.joblib"
+    },
+    "single_reading_latency_ms": 6.47,
+    "portable_json_kb": 809.4,
+    "portable_max_abs_diff": 3.5410445726746786e-06,
+    "sklearn_version": "1.9.1",
+    "python_version": "3.13.18",
+    "created_utc": "2026-12-01T11:13:20+00:00"
+  }
+}

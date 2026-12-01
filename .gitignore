@@ -1,0 +1,29 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+kaggle.json
+
+# Raw data is downloaded, not redistributed (see data/DATA_CARD.md)
+data/**/*.csv
+data/**/*.zip
+data/hospital_deterioration/
+data/*.db
+data/*.db-*
+*.db
+
+# Local AI-tool configuration must not be submitted
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+venv/
+
+# Dashboard build output
+dashboard/node_modules/
+dashboard/dist/
+dashboard/dist-single/

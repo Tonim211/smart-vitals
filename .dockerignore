@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+data/*.csv
+data/*.db*
+**/__pycache__
+**/.ipynb_checkpoints
+.pytest_cache
+.venv
+dashboard/node_modules
+dashboard/dist*
+notebooks
+docs
+tests
+.claude

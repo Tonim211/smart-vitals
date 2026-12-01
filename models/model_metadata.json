@@ -1,0 +1,221 @@
+{
+  "selected_model": "HistGradientBoosting",
+  "model_file": "smartvitals_classifier.joblib",
+  "portable_model_file": "smartvitals_model.json",
+  "classes": [
+    "Critical",
+    "Normal",
+    "Warning"
+  ],
+  "feature_columns": [
+    "hr_bpm",
+    "spo2_pct",
+    "resp_bpm",
+    "sbp_mmhg",
+    "dbp_mmhg",
+    "temp_c",
+    "on_oxygen",
+    "pulse_pressure",
+    "map_mmhg",
+    "shock_index",
+    "hr_bpm_d1h",
+    "spo2_pct_d1h",
+    "resp_bpm_d1h",
+    "sbp_mmhg_d1h",
+    "temp_c_d1h",
+    "hr_bpm_d3h",
+    "spo2_pct_d3h",
+    "resp_bpm_d3h",
+    "sbp_mmhg_d3h",
+    "temp_c_d3h"
+  ],
+  "n_features": 20,
+  "critical_threshold_tau": 0.2,
+  "operating_point": {
+    "tau": 0.2,
+    "val_critical_recall": 0.9516,
+    "val_critical_precision": 0.8161,
+    "target_recall": 0.95
+  },
+  "label_rule": "Critical: deterioration within 6 h or ongoing; Warning: in 6\u201312 h; else Normal",
+  "deployment_policy": {
+    "id": "model",
+    "name": "Model @ \u03c4",
+    "unambiguous_critical_news2": 9,
+    "use_override": false,
+    "use_rule_floor": false,
+    "description": "final class = model at \u03c4; NEWS2 is still shown to clinicians and runs at the ward gateway when the cloud is unreachable"
+  },
+  "policy_validation": {
+    "model": {
+      "critical_recall": 0.9516,
+      "critical_precision": 0.8161,
+      "false_critical_per_patient_day": 0.6192,
+      "macro_f1": 0.6403
+    },
+    "model+override": {
+      "critical_recall": 0.9588,
+      "critical_precision": 0.7372,
+      "false_critical_per_patient_day": 0.9869,
+      "macro_f1": 0.6241
+    },
+    "model+floor+override": {
+      "critical_recall": 0.9727,
+      "critical_precision": 0.544,
+      "false_critical_per_patient_day": 2.3542,
+      "macro_f1": 0.5189
+    }
+  },
+  "test_metrics_deployment_policy": {
+    "n": 62572,
+    "accuracy": 0.8213,
+    "balanced_accuracy": 0.746,
+    "macro_precision": 0.6195,
+    "macro_recall": 0.746,
+    "macro_f1": 0.6324,
+    "weighted_precision": 0.938,
+    "weighted_recall": 0.8213,
+    "weighted_f1": 0.8683,
+    "critical_recall": 0.9522,
+    "critical_precision": 0.7905,
+    "critical_f1": 0.8639,
+    "critical_missed_as_normal": 93,
+    "per_class": {
+      "Normal": {
+        "precision": 0.9844931580842636,
+        "recall": 0.8146720303944575,
+        "f1": 0.891567984020545,
+        "support": 53694
+      },
+      "Warning": {
+        "precision": 0.08345658144939784,
+        "recall": 0.4710793082886106,
+        "f1": 0.14179305393520597,
+        "support": 1677
+      },
+      "Critical": {
+        "precision": 0.7905234032741526,
+        "recall": 0.9522288571031801,
+        "f1": 0.8638740157480315,
+        "support": 7201
+      }
+    },
+    "confusion_matrix": [
+      [
+        43743,
+        8425,
+        1526
+      ],
+      [
+        596,
+        790,
+        291
+      ],
+      [
+        93,
+        251,
+        6857
+      ]
+    ],
+    "false_critical_per_patient_hour": 0.029,
+    "false_critical_per_patient_day": 0.6969
+  },
+  "test_metrics_selected": {
+    "n": 62572,
+    "accuracy": 0.8213,
+    "balanced_accuracy": 0.746,
+    "macro_precision": 0.6195,
+    "macro_recall": 0.746,
+    "macro_f1": 0.6324,
+    "weighted_precision": 0.938,
+    "weighted_recall": 0.8213,
+    "weighted_f1": 0.8683,
+    "critical_recall": 0.9522,
+    "critical_precision": 0.7905,
+    "critical_f1": 0.8639,
+    "critical_missed_as_normal": 93,
+    "per_class": {
+      "Normal": {
+        "precision": 0.9844931580842636,
+        "recall": 0.8146720303944575,
+        "f1": 0.891567984020545,
+        "support": 53694
+      },
+      "Warning": {
+        "precision": 0.08345658144939784,
+        "recall": 0.4710793082886106,
+        "f1": 0.14179305393520597,
+        "support": 1677
+      },
+      "Critical": {
+        "precision": 0.7905234032741526,
+        "recall": 0.9522288571031801,
+        "f1": 0.8638740157480315,
+        "support": 7201
+      }
+    },
+    "confusion_matrix": [
+      [
+        43743,
+        8425,
+        1526
+      ],
+      [
+        596,
+        790,
+        291
+      ],
+      [
+        93,
+        251,
+        6857
+      ]
+    ],
+    "false_critical_per_patient_hour": 0.029,
+    "false_critical_per_patient_day": 0.6969
+  },
+  "data_source": {
+    "source": "kaggle",
+    "dataset": "tarekmasryo/hospital-deterioration-dataset",
+    "url": "https://www.kaggle.com/datasets/tarekmasryo/hospital-deterioration-dataset",
+    "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+    "n_rows": 417866,
+    "n_patients": 10000,
+    "sha256_matches_published": true
+  },
+  "split_patients": {
+    "train": 7000,
+    "val": 1500,
+    "test": 1500
+  },
+  "seed": 42,
+  "params": {
+    "Logistic Regression": {
+      "C": 1.0
+    },
+    "Random Forest": {
+      "max_depth": 18,
+      "min_samples_leaf": 5,
+      "n_estimators": 150
+    },
+    "HistGradientBoosting": {
+      "learning_rate": 0.05,
+      "max_leaf_nodes": 31
+    }
+  },
+  "model_sizes_mb": {
+    "Logistic Regression": 0.0,
+    "Random Forest": 41.9,
+    "HistGradientBoosting": 1.39
+  },
+  "saved_files": {
+    "Logistic Regression": "logreg_pipeline.joblib",
+    "HistGradientBoosting": "smartvitals_classifier.joblib"
+  },
+  "single_reading_latency_ms": 6.47,
+  "portable_json_kb": 809.4,
+  "portable_max_abs_diff": 3.5410445726746786e-06,
+  "sklearn_version": "1.9.1",
+  "python_version": "3.13.18",
+  "created_utc": "2026-12-01T11:13:20+00:00"
+}
