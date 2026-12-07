@@ -38,4 +38,4 @@ pip install -r requirements-dev.txt
 python -m pytest -v
 ```
 
-All 65 tests pass. No real patient data is used anywhere in this repository.
+All 66 tests pass. No real patient data is used anywhere in this repository.

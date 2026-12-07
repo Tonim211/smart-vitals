@@ -113,3 +113,12 @@ def test_r02_ward_simulator_emits_one_reading_per_patient_per_minute():
         assert sorted(p["patientId"] for p in pkts) == sorted(w.patients)
         stamps.append(ts)
     assert all((b - a).total_seconds() == 60 for a, b in zip(stamps, stamps[1:]))
+
+
+def test_restarted_gateway_never_reuses_message_ids():
+    """R6/R9: after a gateway restart the API keeps its stored readings, so new IDs must not collide with old ones."""
+    from datetime import datetime
+    start = datetime(2026, 12, 7, 9, 0)
+    first, second = Ward(start=start, boot="run1"), Ward(start=start, boot="run2")
+    ids = lambda w: {p["msgId"] for _ in range(30) for p in w.step()[1]}
+    assert ids(first).isdisjoint(ids(second))

@@ -2,69 +2,71 @@ Smart Vitals test run, 7 December 2026
 Command: python -m pytest -v
 Python 3.13, scikit-learn 1.9.1
 
-tests/test_api.py::test_r01_patients_have_risk_tier_and_status PASSED
-tests/test_api.py::test_r03_every_reading_is_classified_by_the_trained_model PASSED
-tests/test_api.py::test_r03_non_normal_predictions_carry_an_explanation PASSED
-tests/test_api.py::test_r04_critical_alert_has_patient_vitals_timestamp_and_one_per_episode PASSED
-tests/test_api.py::test_r04_alert_pushed_only_to_assigned_clinician PASSED
-tests/test_api.py::test_r04_unacknowledged_critical_auto_escalates PASSED
-tests/test_api.py::test_r04_acknowledge_and_escalate PASSED
-tests/test_api.py::test_r05_authentication_required PASSED
-tests/test_api.py::test_r05_tampered_token_rejected PASSED
-tests/test_api.py::test_r05_brute_force_lockout PASSED
-tests/test_api.py::test_r05_clinician_cannot_access_other_patients PASSED
-tests/test_api.py::test_r05_cannot_acknowledge_another_clinicians_alert PASSED
-tests/test_api.py::test_r05_devices_need_a_key_and_websocket_needs_a_token PASSED
-tests/test_api.py::test_r06_history_and_audit_survive_restart PASSED
-tests/test_api.py::test_r07_production_refuses_missing_secrets PASSED
-tests/test_api.py::test_r07_only_synthetic_patients_and_secrets_ignored PASSED
-tests/test_api.py::test_r08_readings_are_time_ordered_even_with_late_packets PASSED
-tests/test_api.py::test_r10_thresholds_validate_persist_and_alert PASSED
-tests/test_api.py::test_r11_model_card_and_health PASSED
-tests/test_api.py::test_r05_jwt_never_written_to_server_logs PASSED
-tests/test_model_parity.py::test_stream_features_match_training_features PASSED
-tests/test_model_parity.py::test_stream_features_skip_missing_and_future_readings PASSED
-tests/test_model_parity.py::test_json_export_matches_scikit_learn PASSED
-tests/test_model_parity.py::test_dashboard_imports_the_single_exported_model PASSED
-tests/test_model_parity.py::test_javascript_model_matches_python PASSED
-tests/test_mqtt.py::test_r02_mqtt_readings_flow_into_the_api PASSED
-tests/test_mqtt.py::test_r11_edge_buffers_and_alerts_locally_when_offline PASSED
-tests/test_mqtt.py::test_r11_edge_flush_stops_when_link_drops_again PASSED
-tests/test_mqtt.py::test_r11_edge_news2_matches_cloud_implementation PASSED
-tests/test_mqtt.py::test_r02_ward_simulator_emits_one_reading_per_patient_per_minute PASSED
-tests/test_pipeline.py::test_loader_maps_kaggle_layout PASSED
-tests/test_pipeline.py::test_loader_explains_how_to_download PASSED
-tests/test_pipeline.py::test_outcome_label_horizons PASSED
-tests/test_pipeline.py::test_news2_known_values[vitals0-False-0] PASSED
-tests/test_pipeline.py::test_news2_known_values[vitals1-False-6] PASSED
-tests/test_pipeline.py::test_news2_known_values[vitals2-True-17] PASSED
-tests/test_pipeline.py::test_news2_known_values[vitals3-False-11] PASSED
-tests/test_pipeline.py::test_news2_rule_thresholds PASSED
-tests/test_pipeline.py::test_missing_parameter_is_a_lower_bound_not_zero PASSED
-tests/test_pipeline.py::test_duplicates_dropped PASSED
-tests/test_pipeline.py::test_impossible_values_rejected_not_scored PASSED
-tests/test_pipeline.py::test_late_packet_flagged_and_reordered PASSED
-tests/test_pipeline.py::test_frozen_sensor_detected_causally PASSED
-tests/test_pipeline.py::test_spo2_ceiling_is_not_a_frozen_sensor PASSED
-tests/test_pipeline.py::test_missing_values_kept_not_zero_filled PASSED
-tests/test_pipeline.py::test_patient_split_is_disjoint_and_covers_all PASSED
-tests/test_pipeline.py::test_identifiers_demographics_and_news2_never_features PASSED
-tests/test_pipeline.py::test_features_are_causal PASSED
-tests/test_pipeline.py::test_trend_features_use_the_same_patient_only PASSED
-tests/test_pipeline.py::test_training_pipeline_end_to_end PASSED
-tests/test_pipeline.py::test_saved_model_contract PASSED
-tests/test_pipeline.py::test_repository_has_no_claude_folder PASSED
-tests/test_pipeline.py::test_no_personal_patient_names_in_source PASSED
-tests/test_signin.py::test_make_env_writes_secrets_and_only_a_hash_for_the_browser PASSED
-tests/test_signin.py::test_no_demo_password_or_hash_in_source PASSED
-tests/test_signin.py::test_browser_check_matches_python_hash PASSED
-tests/test_signin.py::test_passphrase_with_a_space_round_trips_through_env PASSED
-tests/test_signin.py::test_seed_renames_accounts_and_follows_a_new_password PASSED
-tests/test_stream.py::test_r09_duplicate_is_idempotent PASSED
-tests/test_stream.py::test_r09_impossible_values_are_rejected_without_alert PASSED
-tests/test_stream.py::test_r09_dropout_gives_partial_score_and_no_false_alert PASSED
-tests/test_stream.py::test_r09_genuine_critical_during_dropout_still_alerts PASSED
-tests/test_stream.py::test_r09_frozen_sensor_flagged_after_six_identical_values PASSED
-tests/test_stream.py::test_r09_late_packet_reordered_and_stale_ones_never_page PASSED
-tests/test_stream.py::test_streaming_cleaner_matches_batch_cleaner_exactly PASSED
-================= 65 passed in 79.31s (0:01:19) ==================
+tests/test_api.py::test_r01_patients_have_risk_tier_and_status PASSED    [  1%]
+tests/test_api.py::test_r03_every_reading_is_classified_by_the_trained_model PASSED [  3%]
+tests/test_api.py::test_r03_non_normal_predictions_carry_an_explanation PASSED [  4%]
+tests/test_api.py::test_r04_critical_alert_has_patient_vitals_timestamp_and_one_per_episode PASSED [  6%]
+tests/test_api.py::test_r04_alert_pushed_only_to_assigned_clinician PASSED [  7%]
+tests/test_api.py::test_r04_unacknowledged_critical_auto_escalates PASSED [  9%]
+tests/test_api.py::test_r04_acknowledge_and_escalate PASSED              [ 10%]
+tests/test_api.py::test_r05_authentication_required PASSED               [ 12%]
+tests/test_api.py::test_r05_tampered_token_rejected PASSED               [ 13%]
+tests/test_api.py::test_r05_brute_force_lockout PASSED                   [ 15%]
+tests/test_api.py::test_r05_clinician_cannot_access_other_patients PASSED [ 16%]
+tests/test_api.py::test_r05_cannot_acknowledge_another_clinicians_alert PASSED [ 18%]
+tests/test_api.py::test_r05_devices_need_a_key_and_websocket_needs_a_token PASSED [ 19%]
+tests/test_api.py::test_r06_history_and_audit_survive_restart PASSED     [ 21%]
+tests/test_api.py::test_r07_production_refuses_missing_secrets PASSED    [ 22%]
+tests/test_api.py::test_r07_only_synthetic_patients_and_secrets_ignored PASSED [ 24%]
+tests/test_api.py::test_r08_readings_are_time_ordered_even_with_late_packets PASSED [ 25%]
+tests/test_api.py::test_r10_thresholds_validate_persist_and_alert PASSED [ 27%]
+tests/test_api.py::test_r11_model_card_and_health PASSED                 [ 28%]
+tests/test_api.py::test_r05_jwt_never_written_to_server_logs PASSED      [ 30%]
+tests/test_model_parity.py::test_stream_features_match_training_features PASSED [ 31%]
+tests/test_model_parity.py::test_stream_features_skip_missing_and_future_readings PASSED [ 33%]
+tests/test_model_parity.py::test_json_export_matches_scikit_learn PASSED [ 34%]
+tests/test_model_parity.py::test_dashboard_imports_the_single_exported_model PASSED [ 36%]
+tests/test_model_parity.py::test_javascript_model_matches_python PASSED  [ 37%]
+tests/test_mqtt.py::test_r02_mqtt_readings_flow_into_the_api PASSED      [ 39%]
+tests/test_mqtt.py::test_r11_edge_buffers_and_alerts_locally_when_offline PASSED [ 40%]
+tests/test_mqtt.py::test_r11_edge_flush_stops_when_link_drops_again PASSED [ 42%]
+tests/test_mqtt.py::test_r11_edge_news2_matches_cloud_implementation PASSED [ 43%]
+tests/test_mqtt.py::test_r02_ward_simulator_emits_one_reading_per_patient_per_minute PASSED [ 45%]
+tests/test_mqtt.py::test_restarted_gateway_never_reuses_message_ids PASSED [ 46%]
+tests/test_pipeline.py::test_loader_maps_kaggle_layout PASSED            [ 48%]
+tests/test_pipeline.py::test_loader_explains_how_to_download PASSED      [ 50%]
+tests/test_pipeline.py::test_outcome_label_horizons PASSED               [ 51%]
+tests/test_pipeline.py::test_news2_known_values[vitals0-False-0] PASSED  [ 53%]
+tests/test_pipeline.py::test_news2_known_values[vitals1-False-6] PASSED  [ 54%]
+tests/test_pipeline.py::test_news2_known_values[vitals2-True-17] PASSED  [ 56%]
+tests/test_pipeline.py::test_news2_known_values[vitals3-False-11] PASSED [ 57%]
+tests/test_pipeline.py::test_news2_rule_thresholds PASSED                [ 59%]
+tests/test_pipeline.py::test_missing_parameter_is_a_lower_bound_not_zero PASSED [ 60%]
+tests/test_pipeline.py::test_duplicates_dropped PASSED                   [ 62%]
+tests/test_pipeline.py::test_impossible_values_rejected_not_scored PASSED [ 63%]
+tests/test_pipeline.py::test_late_packet_flagged_and_reordered PASSED    [ 65%]
+tests/test_pipeline.py::test_frozen_sensor_detected_causally PASSED      [ 66%]
+tests/test_pipeline.py::test_spo2_ceiling_is_not_a_frozen_sensor PASSED  [ 68%]
+tests/test_pipeline.py::test_missing_values_kept_not_zero_filled PASSED  [ 69%]
+tests/test_pipeline.py::test_patient_split_is_disjoint_and_covers_all PASSED [ 71%]
+tests/test_pipeline.py::test_identifiers_demographics_and_news2_never_features PASSED [ 72%]
+tests/test_pipeline.py::test_features_are_causal PASSED                  [ 74%]
+tests/test_pipeline.py::test_trend_features_use_the_same_patient_only PASSED [ 75%]
+tests/test_pipeline.py::test_training_pipeline_end_to_end PASSED         [ 77%]
+tests/test_pipeline.py::test_saved_model_contract PASSED                 [ 78%]
+tests/test_pipeline.py::test_repository_has_no_claude_folder PASSED      [ 80%]
+tests/test_pipeline.py::test_no_personal_patient_names_in_source PASSED  [ 81%]
+tests/test_signin.py::test_make_env_writes_secrets_and_only_a_hash_for_the_browser PASSED [ 83%]
+tests/test_signin.py::test_no_demo_password_or_hash_in_source PASSED     [ 84%]
+tests/test_signin.py::test_browser_check_matches_python_hash PASSED      [ 86%]
+tests/test_signin.py::test_passphrase_with_a_space_round_trips_through_env PASSED [ 87%]
+tests/test_signin.py::test_seed_renames_accounts_and_follows_a_new_password PASSED [ 89%]
+tests/test_stream.py::test_r09_duplicate_is_idempotent PASSED            [ 90%]
+tests/test_stream.py::test_r09_impossible_values_are_rejected_without_alert PASSED [ 92%]
+tests/test_stream.py::test_r09_dropout_gives_partial_score_and_no_false_alert PASSED [ 93%]
+tests/test_stream.py::test_r09_genuine_critical_during_dropout_still_alerts PASSED [ 95%]
+tests/test_stream.py::test_r09_frozen_sensor_flagged_after_six_identical_values PASSED [ 96%]
+tests/test_stream.py::test_r09_late_packet_reordered_and_stale_ones_never_page PASSED [ 98%]
+tests/test_stream.py::test_streaming_cleaner_matches_batch_cleaner_exactly PASSED [100%]
+
+66 passed in 72.44s (0:01:12)

@@ -12,6 +12,7 @@ A short record of how the project developed, phase by phase.
 | 2 December 2026 | 4. Interface polish | Full-screen red alert with Acknowledge, Escalate and Dismiss; simpler Records tab; wearable device framing; configurable dashboard port | Escalate also acknowledges, so the alert is never left unowned |
 | 6 December 2026 | 4. Demo preparation | Demo alerts every 2 to 3 minutes, logged as device tests; presentation slides | Demo alerts wait while a pop-up is open so they never pile up |
 | 7 December 2026 | 4. Documentation | Comparison of approaches, ethics and security review, test plan, design plan, assumptions, requirements checklist, README rewrite | All 65 tests passing |
+| 7 December 2026 | 4. Bug fix | After a restart the gateway reused message IDs already stored by the API, so every new reading was dropped as a duplicate. Each gateway run now tags its IDs; regression test added | Found while restarting the demo; 66 tests passing |
 
 ## Still to do
 

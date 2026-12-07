@@ -1,12 +1,12 @@
 # Output 4: Test plan and evidence
 
-This plan lists every test, the requirement it proves and how to run it. The latest full run is saved in `docs/results/test-run.txt`: **65 passed, 0 failed** on 7 December 2026.
+This plan lists every test, the requirement it proves and how to run it. The latest full run is saved in `docs/results/test-run.txt`: **66 passed, 0 failed** on 7 December 2026.
 
 ## How to run
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -v                     # all 65 tests, about 80 seconds
+python -m pytest -v                     # all 66 tests, about 80 seconds
 python -m pytest -v -k r09              # only the R9 streaming tests
 python -m pytest -v tests/test_api.py   # only the API tests
 ```
@@ -22,7 +22,7 @@ Some tests use Node.js (to check the browser model matches Python) and an in-pro
 | T3 | R3 | Every reading is classified Normal, Warning or Critical by the trained model, with an explanation when not Normal | `test_api.py::test_r03_every_reading_is_classified_by_the_trained_model`, `test_api.py::test_r03_non_normal_predictions_carry_an_explanation` |
 | T4 | R4 | Critical alert carries patient ID, vitals and time, goes only to the assigned clinician, can be acknowledged and escalated, and escalates itself after 5 minutes | `test_api.py::test_r04_critical_alert_has_patient_vitals_timestamp_and_one_per_episode`, `test_r04_alert_pushed_only_to_assigned_clinician`, `test_r04_acknowledge_and_escalate`, `test_r04_unacknowledged_critical_auto_escalates` |
 | T5 | R5 | Sign-in required, tampered tokens rejected, lockout after 5 failures, clinicians see only their own patients, devices need a key, tokens never logged | `test_api.py::test_r05_*` (7 tests) |
-| T6 | R6 | Reading history and audit log survive a restart | `test_api.py::test_r06_history_and_audit_survive_restart` |
+| T6 | R6 | Reading history and audit log survive a restart, and a restarted gateway never reuses message IDs | `test_api.py::test_r06_history_and_audit_survive_restart`, `test_mqtt.py::test_restarted_gateway_never_reuses_message_ids` |
 | **T7** | **R9** | **Missing readings (sensor dropout):** a missing vital gives a partial score treated as a lower bound, never a zero, and does not raise a false alert, while a genuine Critical during a dropout still alerts | `test_stream.py::test_r09_dropout_gives_partial_score_and_no_false_alert`, `test_stream.py::test_r09_genuine_critical_during_dropout_still_alerts`, `test_pipeline.py::test_missing_values_kept_not_zero_filled`, `test_pipeline.py::test_missing_parameter_is_a_lower_bound_not_zero` |
 | **T8** | **R9** | **Delayed readings:** a late packet is put back in time order, and a stale one never pages anyone | `test_stream.py::test_r09_late_packet_reordered_and_stale_ones_never_page`, `test_pipeline.py::test_late_packet_flagged_and_reordered`, `test_api.py::test_r08_readings_are_time_ordered_even_with_late_packets` |
 | **T9** | **R9** | **Anomalous readings:** impossible values (such as HR 450) are rejected without an alert, and a frozen sensor is flagged after six identical values, without mistaking a normal SpO2 of 100% for a frozen sensor | `test_stream.py::test_r09_impossible_values_are_rejected_without_alert`, `test_stream.py::test_r09_frozen_sensor_flagged_after_six_identical_values`, `test_pipeline.py::test_impossible_values_rejected_not_scored`, `test_pipeline.py::test_frozen_sensor_detected_causally`, `test_pipeline.py::test_spo2_ceiling_is_not_a_frozen_sensor` |

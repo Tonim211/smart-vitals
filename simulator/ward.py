@@ -51,6 +51,7 @@ class WardPatient:
     delayed: bool = False
     acute_start: int | None = None
     delay_queue: list = field(default_factory=list)
+    boot: str = ""          # gateway run ID, so message IDs stay unique after a restart
 
     def __post_init__(self):
         self.rng = np.random.default_rng(self.profile["seed"])
@@ -100,7 +101,7 @@ class WardPatient:
         """Packets for simulated minute ``t`` (0..n after faults — may include delayed earlier packets)."""
         vit = self._physiology(t)
         self.seq += 1
-        pkt = {"msgId": f"{self.device_id}-{self.seq:06d}", "deviceId": self.device_id, "patientId": self.profile["id"],
+        pkt = {"msgId": f"{self.device_id}-{self.boot}-{self.seq:06d}" if self.boot else f"{self.device_id}-{self.seq:06d}", "deviceId": self.device_id, "patientId": self.profile["id"],
                "seq": self.seq, "ts": ts.isoformat(timespec="seconds") + "Z", "on_oxygen": self.profile["o2"], "avpu": "A",
                **{COLS[k]: x for k, x in vit.items()}}
         if self.dropout > 0:
@@ -131,9 +132,14 @@ class WardPatient:
 
 
 class Ward:
-    def __init__(self, start: datetime, history_offset: int = 0):
-        """``history_offset``: the drift timeline minute that corresponds to ``start`` (0 = start of the 6-h story)."""
-        self.patients = {p["id"]: WardPatient(p) for p in WARD}
+    def __init__(self, start: datetime, history_offset: int = 0, boot: str | None = None):
+        """``history_offset``: the drift timeline minute that corresponds to ``start`` (0 = start of the 6-h story).
+
+        ``boot`` tags every message ID with this gateway run. Sequence numbers restart at 1 on every run, so without
+        it a restarted gateway would reuse IDs already stored by the API and all its readings would be dropped as
+        duplicates. Re-sent and buffered packets keep their original ID, so real duplicates are still caught."""
+        self.boot = boot if boot is not None else datetime.now().strftime("%y%m%d%H%M%S")
+        self.patients = {p["id"]: WardPatient(p, boot=self.boot) for p in WARD}
         self.start = start
         self.t = history_offset - 1
         self.offset = history_offset

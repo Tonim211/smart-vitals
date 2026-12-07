@@ -28,7 +28,7 @@
 | 4:45 | 10 Tabs | Monitor, Ward, Alerts, Records, Settings |
 | 5:15 | 11 Security | Hashed passwords, tokens, lockout, role-based access, audit |
 | 6:00 | Live demo | See below |
-| 9:15 | 12 Wrap up | One command, 65 tests, next step, questions |
+| 9:15 | 12 Wrap up | One command, 66 tests, next step, questions |
 
 ## Live demo steps (about 3 minutes 15 seconds)
 

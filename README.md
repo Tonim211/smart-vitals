@@ -68,7 +68,7 @@ To run without Docker, start `simulator.dev_broker`, `uvicorn app.main:app`, `si
 | `src/` | Cleaning, labels, features, training, evaluation |
 | `models/` | Trained model (joblib and portable JSON) |
 | `dashboard/` | React dashboard |
-| `tests/` | 65 automated tests |
+| `tests/` | 66 automated tests |
 | `notebooks/` | Model walkthrough |
 | `data/DATA_CARD.md` | Dataset source and licence |
 | `docs/` | ADRs, design, approaches, ethics, tests, results |
@@ -111,7 +111,7 @@ To run without Docker, start `simulator.dev_broker`, `uvicorn app.main:app`, `si
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -v          # all 65 tests
+python -m pytest -v          # all 66 tests
 python -m pytest -v -k r09   # the R9 tests only
 ```
 
