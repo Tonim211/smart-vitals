@@ -10,7 +10,7 @@
 2. Run `docker compose up -d` (or double-click Start Smart Vitals.bat on my laptop) and check that http://localhost:8765 shows the sign-in page with "API reachable".
 3. Sign in once, switch **Demo alerts** off on the Monitor tab so no alert appears at a random moment, then sign out.
 4. Zoom the browser to 125% so the room can read it.
-5. Keep the screenshots on slides 3 and 8 as a backup in case the live demo fails.
+5. Keep the screenshots on slides 3, 8 and 9 as a backup in case the live demo fails.
 
 ## Run sheet
 
@@ -20,15 +20,17 @@
 | 0:30 | 2 The problem | Hand checks every few hours, missed signs, alarm fatigue |
 | 1:00 | 3 My solution | Wearables, model, alert to the right clinician |
 | 1:30 | 4 How it works | Wearable, gateway, MQTT, API, dashboard, Docker |
-| 2:00 | 5 The data | 10,000 simulated stays, patient-level split, no real patients |
-| 2:30 | 6 The model | Normal, Warning, Critical; trends over 1 and 3 hours |
-| 3:00 | 7 Results | 95% Critical recall, 4 times fewer false alarms than NEWS2, F1 0.63 |
-| 3:45 | 8 Alerts | Red pop-up, Acknowledge, Escalate, Dismiss, auto-escalation |
-| 4:15 | 9 Interface | Status first, trends, explanations, privacy |
-| 4:45 | 10 Tabs | Monitor, Ward, Alerts, Records, Settings |
-| 5:15 | 11 Security | Hashed passwords, tokens, lockout, role-based access, audit |
-| 6:00 | Live demo | See below |
-| 9:15 | 12 Wrap up | One command, 66 tests, next step, questions |
+| 2:10 | 5 The data | 10,000 simulated stays, patient-level split, no real patients |
+| 2:40 | 6 The model | Normal, Warning, Critical; trends over 1 and 3 hours |
+| 3:20 | 7 Results | 95% Critical recall, 4 times fewer false alarms than NEWS2, F1 0.63 |
+| 4:00 | 8 Alerts | Red pop-up, Acknowledge, Escalate, Dismiss, auto-escalation |
+| 4:30 | 9 Interface | Status first, trends, explanations, privacy |
+| 5:05 | 10 Tabs | Monitor, Ward, Alerts, Records, Settings |
+| 5:35 | 11 Security | Hashed passwords, tokens, lockout, role-based access, audit |
+| 6:05 | Live demo | See below |
+| 9:20 | 12 Wrap up | One command, 66 tests, next step, questions |
+
+The full word-for-word script with clock times is in the presentation script PDF.
 
 ## Live demo steps (about 3 minutes 15 seconds)
 
@@ -46,5 +48,5 @@
 |---|---|
 | Sign-in page says the API is not reachable | Wait 20 seconds for the API to finish starting, then reload |
 | An unexpected alert pops up | Press Acknowledge and say it is a live alert from the stream |
-| The demo fails completely | Switch back to slides 3 and 8 and talk through the screenshots |
+| The demo fails completely | Switch back to slides 3, 8 and 9 and talk through the screenshots |
 | Running out of time | Skip step 4 and the All activity view |
