@@ -62,14 +62,14 @@ class Api:
         self.c = client
         self._tokens = {}
 
-    def token(self, user="aisha.rahman"):
+    def token(self, user="tonim"):
         if user not in self._tokens:
             r = self.c.post("/api/auth/token", data={"username": user, "password": PASSWORD})
             assert r.status_code == 200, r.text
             self._tokens[user] = r.json()["access_token"]
         return self._tokens[user]
 
-    def h(self, user="aisha.rahman"):
+    def h(self, user="tonim"):
         return {"Authorization": f"Bearer {self.token(user)}"}
 
     def send(self, pkt):
@@ -81,10 +81,10 @@ class Api:
             assert r.status_code == 200, r.text
         return r.json()
 
-    def get(self, path, user="aisha.rahman", **kw):
+    def get(self, path, user="tonim", **kw):
         return self.c.get(path, headers=self.h(user), **kw)
 
-    def post(self, path, user="aisha.rahman", **kw):
+    def post(self, path, user="tonim", **kw):
         return self.c.post(path, headers=self.h(user), **kw)
 
 

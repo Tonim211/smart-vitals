@@ -16,7 +16,7 @@
  * (bcrypt, JWT, lockout, audit). Offline demo = for the stand-alone prototype, checked against the hash.
  *
  * Classification (R3) uses the TRAINED model in both modes:
- *   • Local (default) — the HistGradientBoosting model trained on the Kaggle deterioration dataset
+ *   • Local (default) — the HistGradientBoosting model trained on simulated patient data (provenance: data/DATA_CARD.md)
  *     runs in the browser from models/smartvitals_model.json (model.js = JavaScript twin of the Python
  *     pipeline; tests/test_model_parity.py checks they agree). Readings come from a seeded simulator.
  *   • Live API — sign in to the FastAPI service. History/alerts/audit over REST, live readings over
@@ -28,9 +28,9 @@
  */
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  Activity, ArrowUpRight, Bell, BellRing, Check, CheckCheck, ChevronDown, CircleAlert, Copy, CopyX, Cpu,
+  Activity, ArrowUpRight, Bell, BellRing, Check, CheckCheck, ChevronDown, CircleAlert, CircleCheck, Copy, CopyX, Cpu,
   Database, Download, Droplets, Eye, EyeOff, Gauge, HeartPulse, Info, KeyRound, LayoutGrid, Lock, LogIn, LogOut, MonitorDot, Pause,
-  Play, RotateCcw, Save, Settings2, ShieldCheck, Siren, Snowflake, Thermometer, TimerReset, TriangleAlert, Wind, WifiOff, X, Zap,
+  Play, RotateCcw, Save, Settings2, ShieldCheck, Siren, SlidersHorizontal, Snowflake, Thermometer, TimerReset, TriangleAlert, Watch, Wind, WifiOff, X,
 } from 'lucide-react';
 import MODEL from '../../models/smartvitals_model.json';   // the one exported model (python -m src.train)
 import { attribution as modelAttribution, classify as modelClassify } from './model.js';
@@ -45,6 +45,8 @@ const HISTORY_MIN = 360;                                   // 6 h of back-filled
 const START_NOW = new Date(2026, 11, 1, 15, 42, 0).getTime();
 const EPISODE_CLOSE_RUN = 10;      // consecutive calmer readings that close a clinical episode
 const THRESHOLD_CLOSE_RUN = 5;     // in-range readings that close a threshold breach
+const DEMO_FIRST_MS = 30_000;                       // demo alerts: first one 30 s after sign-in…
+const DEMO_GAP_MS = [120_000, 180_000];            // …then one every 2–3 minutes (real time)
 const AUTO_ESCALATE_MIN = 5;       // unacknowledged Critical → auto-escalate (simulated minutes)
 const LATE_ALERT_WINDOW_MIN = 15;  // late packets older than this are stored but never page
 const FROZEN_RUN = 6;              // identical full-precision values in a row ⇒ suspected frozen sensor
@@ -54,10 +56,11 @@ const LS_THRESHOLDS = 'smartvitals.thresholds.v2';
 const ENV = (import.meta && import.meta.env) || {};
 const DEFAULT_API_URL = ENV.VITE_SV_API_URL || 'http://localhost:8000';
 const DEMO_AUTH = ENV.VITE_SV_DEMO_AUTH || '';                  // salted PBKDF2 hash only (python -m app.make_env)
+const DEFAULT_USERNAME = 'tonim';                               // pre-filled on the sign-in page; the password never is
 const loginGuard = createLoginGuard();
 const wsUrlFor = (api) => `${api.replace(/^http/, 'ws').replace(/\/$/, '')}/ws/vitals`;
 const RANK = { Normal: 0, Warning: 1, Critical: 2 };
-const MODEL_NAME = `${MODEL.family} (Kaggle-trained) @ τ ${MODEL.tau}`;
+const MODEL_NAME = `${MODEL.family} @ τ ${MODEL.tau}`;
 
 const VITALS = {
   hr:   { label: 'Heart rate',   short: 'HR',      unit: 'bpm',    icon: HeartPulse,  dp: 0, plausible: [20, 250], step: 8 },
@@ -70,7 +73,7 @@ const VITALS = {
 };
 
 const CLINICIANS = [
-  { id: 'CLN-101', username: 'aisha.rahman', name: 'Dr Aisha Rahman', initials: 'AR', title: 'Consultant · Cardiology', ward: 'Ward 4', patients: ['P-001', 'P-002', 'P-003'] },
+  { id: 'CLN-101', username: 'tonim', name: 'Dr Tonim', initials: 'DT', title: 'Consultant · Cardiology', ward: 'Ward 4', patients: ['P-001', 'P-002', 'P-003'] },
   { id: 'CLN-102', username: 'tom.whitfield', name: 'Dr Tom Whitfield', initials: 'TW', title: 'Registrar · Respiratory', ward: 'Ward 2', patients: ['P-004', 'P-005'] },
 ];
 
@@ -159,6 +162,38 @@ function computeNEWS2(s, o2 = false, avpu = 'A') {
 /** NEWS2 rule (the clinical baseline the model is compared with; also the ward gateway's offline rule). */
 const classifyReading = (n) => (n.total >= 7 ? 'Critical' : n.total >= 5 || n.anyThree ? 'Warning' : 'Normal');
 
+/* Plain-language "what triggered this alert": vitals outside the NEWS2 normal band (sub-score > 0),
+   plus any per-patient limit breaches (R10). Used by the emergency pop-up and the activity log. */
+const SUBSCORE = { hr: scoreHR, spo2: scoreSpO2, rr: scoreRR, sbp: scoreSBP, temp: scoreTemp };
+const NORMAL_HIGH = { hr: 90, spo2: 100, rr: 20, sbp: 219, temp: 38.0 };
+const PLAIN = { hr: 'HR', spo2: 'SpO₂', rr: 'RR', sbp: 'BP', dbp: 'BP', temp: 'temp', glu: 'glucose' };
+function triggeredVitals(a) {
+  const v = a?.vitals ?? {};
+  const out = [];
+  for (const k of SCORED) {
+    const s = SUBSCORE[k](v[k]);
+    if (s) out.push({ k, value: v[k], score: s, dir: v[k] > NORMAL_HIGH[k] ? 'high' : 'low' });
+  }
+  // a snapshot of the reading that raised the alert: later breaches grouped into the same episode are left out
+  const limitKeys = [...(a?.breaches ?? []).filter((x) => x.ts == null || x.ts <= a.ts).map((x) => [x.key, x.text]),
+    ...(a?.source === 'threshold' ? Object.keys(VITALS).filter((k) => a.title?.includes(`— ${VITALS[k].short} `)).map((k) => [k, a.title]) : [])];
+  for (const [k, text] of limitKeys) {
+    if (!VITALS[k] || out.some((o) => o.k === k)) continue;
+    out.push({ k, value: v[k], score: 0, dir: text?.includes('<') ? 'low' : 'high', limit: true });
+  }
+  return out.sort((x, y) => y.score - x.score);
+}
+function triggerSummary(a) {
+  const t = triggeredVitals(a);
+  if (!t.length) return 'Rising deterioration risk';
+  const names = (dir) => [...new Set(t.filter((x) => x.dir === dir).map((x) => PLAIN[x.k]))];
+  const join = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} & ${xs.at(-1)}` : xs[0]);
+  const hi = names('high'), lo = names('low');
+  return [hi.length && `Elevated ${join(hi)}`, lo.length && `${hi.length ? 'low' : 'Low'} ${join(lo)}`].filter(Boolean).join(', ');
+}
+const riskOf = (a) => a?.title?.match(/risk (\S+%)/)?.[1] ?? null;
+const news2Of = (a) => a?.title?.match(/NEWS2 (\d+\+?)/)?.[1] ?? (a?.news2 != null ? String(a.news2) : '—');
+
 /** Deployment policy chosen on validation data (models/model_metadata.json → MODEL.policy). */
 function applyPolicy(modelLabel, n, ruleLabel) {
   let f = modelLabel;
@@ -177,11 +212,11 @@ const ACUTE_TARGET = { hr: 138, spo2: 86.5, rr: 29, sbp: 87, dbp: 52, temp: 38.9
 
 const FAULTS = {
   acute:      { label: 'Acute deterioration', icon: Siren,       hint: 'Genuine Critical event → paged' },
-  dropout:    { label: 'Sensor dropout',      icon: WifiOff,     hint: 'SpO₂ probe off 3 min' },
-  delayed:    { label: 'Delayed packet',      icon: TimerReset,  hint: 'Arrives 4 min late → re-ordered' },
+  dropout:    { label: 'Watch disconnected',  icon: WifiOff,     hint: 'SpO₂ signal lost for 3 min' },
+  delayed:    { label: 'Delayed reading',     icon: TimerReset,  hint: 'Arrives 4 min late → re-ordered' },
   frozen:     { label: 'Frozen sensor',       icon: Snowflake,   hint: 'HR stuck 8 min → excluded' },
-  impossible: { label: 'Impossible value',    icon: CircleAlert, hint: 'HR 450, Temp 99 °C → rejected' },
-  duplicate:  { label: 'Duplicate message',   icon: CopyX,       hint: 'Same msgId resent → dropped' },
+  impossible: { label: 'Faulty reading',      icon: CircleAlert, hint: 'HR 450, Temp 99 °C → rejected' },
+  duplicate:  { label: 'Duplicate reading',   icon: CopyX,       hint: 'Same reading resent → dropped' },
 };
 
 class PatientSimulator {
@@ -286,7 +321,7 @@ class MonitoringEngine {
       };
     }
     if (remote) return;
-    this._log({ type: 'system', level: 'info', actor: 'System', ts: this.historyStart, text: `Synthetic ward initialised · classifier: ${MODEL_NAME}` });
+    this._log({ type: 'system', level: 'info', actor: 'System', ts: this.historyStart, text: 'Wearable monitoring started' });
     for (let m = 0; m <= HISTORY_MIN; m += 1) this._step(m, true);   // silent 6 h back-fill through the same pipeline
     for (const a of this.alerts) a.read = a.status !== 'active' || a.acked;
   }
@@ -347,7 +382,7 @@ class MonitoringEngine {
       return;
     }
     this.sims[pid].inject(type, this.minute + 1);
-    this._log({ type: 'fault', level: 'info', patientId: pid, actor, text: `Fault injected for demo: ${FAULTS[type].label}` });
+    this._log({ type: 'fault', level: 'info', patientId: pid, actor, text: `Device test: ${FAULTS[type].label}` });
     this._emit();
   }
 
@@ -628,6 +663,19 @@ class MonitoringEngine {
     this._emit();
   }
 
+  /** Pop-up "Escalate": acknowledge, then escalate — chained on the API so the two replies can't arrive out of order. */
+  acknowledgeAndEscalate(alertIds, clinicianId, to = ESCALATION_TEAM) {
+    if (this.remote) {
+      for (const id of alertIds) {
+        this.api.ack(id).then((a) => { this.upsertAlert(a); this._emit(); return this.api.escalate(id, to); })
+          .then((a) => { this.upsertAlert(a); this._emit(); }, this._fail('Escalate'));
+      }
+      return;
+    }
+    this.acknowledge(alertIds, clinicianId);
+    this.escalate(alertIds, clinicianId, to);
+  }
+
   markRead(pids) { for (const a of this.alerts) if (pids.includes(a.patientId)) a.read = true; this._emit(); }
 
   setThresholds(pid, next, clinicianId) {
@@ -847,22 +895,41 @@ function GlobalStyles() {
       .sv-ring{animation:sv-ring 1.8s ease-out infinite}
       .sv-in{animation:sv-in .3s ease-out both}
       .sv-beat{animation:sv-beat .45s ease-out}
+      @keyframes sv-pulse { from{opacity:.45} to{opacity:1} }
+      @keyframes sv-pop { from{opacity:0; transform:translateY(10px) scale(.96)} to{opacity:1; transform:none} }
+      @keyframes sv-fade { from{opacity:0} to{opacity:1} }
+      .sv-pulse{animation:sv-pulse 1.1s ease-in-out infinite alternate}
+      .sv-pulse-slow{animation:sv-pulse 2.6s ease-in-out infinite alternate}
+      .sv-pop{animation:sv-pop .35s cubic-bezier(.2,.9,.3,1.2) both}
+      .sv-fade{animation:sv-fade .3s ease-out both}
       .sv-scroll{scrollbar-width:thin; scrollbar-color:rgba(161,161,170,.35) transparent}
-      @media (prefers-reduced-motion: reduce){ .sv-ring,.sv-in,.sv-beat{animation:none!important} }
+      @media (prefers-reduced-motion: reduce){ .sv-ring,.sv-in,.sv-beat,.sv-pulse,.sv-pulse-slow,.sv-pop,.sv-fade{animation:none!important} }
     `}</style>
   );
 }
 
-/** Black → crimson gradient backdrop; static (no motion) to keep attention on the data. */
-function Backdrop({ status }) {
+/** Black → crimson gradient backdrop; static (no motion) to keep attention on the data.
+ *  `emergency` ('alert' while the pop-up is open, 'pending' while a dismissed alert is still unacknowledged)
+ *  cross-fades the whole page to emergency red and adds a pulsing red glow around the screen edges. */
+function Backdrop({ status, emergency = null }) {
   const glow = status === 'Critical' ? 0.5 : 0.32;
   return (
-    <div aria-hidden className="fixed inset-0 -z-10" style={{ background: 'linear-gradient(160deg, #070709 0%, #0F0A0C 48%, #18080C 100%)' }}>
-      <div className="absolute inset-0 transition-opacity duration-1000" style={{
-        opacity: glow,
-        background: 'radial-gradient(70% 55% at 100% 0%, #7F1D1D 0%, transparent 70%), radial-gradient(55% 45% at 0% 100%, #991B1B 0%, transparent 70%)',
-      }} />
-    </div>
+    <>
+      <div aria-hidden className="fixed inset-0 -z-10" style={{ background: 'linear-gradient(160deg, #070709 0%, #0F0A0C 48%, #18080C 100%)' }}>
+        <div className="absolute inset-0 transition-opacity duration-1000" style={{
+          opacity: glow,
+          background: 'radial-gradient(70% 55% at 100% 0%, #7F1D1D 0%, transparent 70%), radial-gradient(55% 45% at 0% 100%, #991B1B 0%, transparent 70%)',
+        }} />
+        <div className="absolute inset-0 transition-opacity duration-700" style={{
+          opacity: emergency ? 1 : 0,
+          background: 'radial-gradient(80% 60% at 50% 0%, rgba(239,68,68,.55) 0%, transparent 70%), radial-gradient(70% 55% at 50% 100%, rgba(185,28,28,.6) 0%, transparent 70%), linear-gradient(160deg, #2A0508 0%, #5C0B12 50%, #7F1D1D 100%)',
+        }} />
+      </div>
+      {emergency && (
+        <div aria-hidden className={cx('pointer-events-none fixed inset-0 z-40', emergency === 'alert' ? 'sv-pulse' : 'sv-pulse-slow')}
+          style={{ boxShadow: 'inset 0 0 140px 30px rgba(220,38,38,.55), inset 0 0 0 3px rgba(248,113,113,.65)' }} />
+      )}
+    </>
   );
 }
 
@@ -957,7 +1024,7 @@ function Header({ engine, myPatients, selectedId, onSelect, clinician, unread, o
         </span>
         <div className="leading-tight">
           <p className={cx('text-[15px] font-bold tracking-tight', T.text)}>Smart Vitals</p>
-          <p className={cx('text-[11px]', T.faint)}>MedLink · synthetic data</p>
+          <p className={cx('text-[11px]', T.faint)}>MedLink · wearable monitoring</p>
         </div>
       </div>
 
@@ -994,9 +1061,9 @@ function Header({ engine, myPatients, selectedId, onSelect, clinician, unread, o
 
       <div className="ml-auto flex items-center gap-2">
         <span className={cx('hidden h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold tabular-nums sm:flex', T.chip)}
-          title={engine.remote ? `Live API · WebSocket ${wsStatus}` : 'Offline demo · trained model running in the browser'}>
+          title={engine.remote ? `Wearable stream via the API · WebSocket ${wsStatus}` : 'Wearable stream and risk model running in this browser'}>
           <span className={cx('h-2 w-2 rounded-full', live ? 'bg-emerald-400' : 'bg-zinc-500')} />
-          {engine.remote ? (wsStatus === 'connected' ? 'API live' : 'API offline') : running ? 'Demo · live' : 'Demo · paused'}
+          {engine.remote ? (wsStatus === 'connected' ? 'Wearables · live' : 'Wearables · offline') : running ? 'Wearables · live' : 'Wearables · paused'}
           <span className={T.faint}>{engine.simNow ? fmtTime(engine.simNow) : '—'}</span>
         </span>
         <button type="button" onClick={onBell} aria-label={`Alerts, ${unread} unread`} className={cx('relative grid h-10 w-10 place-items-center rounded-full', T.chip, T.focus)}>
@@ -1058,31 +1125,82 @@ function Rail({ view, setView, activeCount }) {
   );
 }
 
-function Toasts({ toasts, dismiss, onView, onAck }) {
+/**
+ * Emergency pop-up (R4): a new Warning or Critical alert for the signed-in clinician's patient blurs the
+ * dashboard behind frosted "liquid glass" and centres one alert card. Acknowledge = I've seen it;
+ * Escalate = acknowledge + call the outreach team; Dismiss = hide it (still unacknowledged, so the page
+ * stays red and a Critical still auto-escalates). Several alerts queue, Critical first.
+ */
+function EmergencyAlert({ alert: a, position, total, onAck, onEscalate, onDismiss }) {
+  const ackRef = useRef(null);
+  useEffect(() => { ackRef.current?.focus(); }, [a.id]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onDismiss(a); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [a, onDismiss]);
+  const p = PATIENT_BY_ID[a.patientId];
+  const crit = a.severity === 'critical';
+  const trig = triggeredVitals(a);
+  const risk = riskOf(a);
+  const when = new Date(a.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
-    <div aria-live="assertive" className="pointer-events-none fixed top-3 right-3 z-50 flex w-[min(360px,calc(100vw-1.5rem))] flex-col gap-2 sm:top-20 sm:right-5">
-      {toasts.map((a) => {
-        const p = PATIENT_BY_ID[a.patientId];
-        const crit = a.severity === 'critical';
-        return (
-          <div key={a.id} role="alert" className={cx('sv-in pointer-events-auto overflow-hidden rounded-2xl', T.menu)}>
-            <div className={cx('flex items-center gap-2 px-3.5 py-2 text-sm font-bold', crit ? 'bg-[#DC2626] text-white' : 'bg-amber-400 text-amber-950')}>
-              {crit ? <Siren size={16} aria-hidden /> : <TriangleAlert size={16} aria-hidden />}
-              {crit ? 'CRITICAL' : 'WARNING'} · {p.name} · {a.patientId}
-              <span className="ml-auto tabular-nums">{fmtTime(a.ts)}</span>
-              <button type="button" onClick={() => dismiss(a.id)} aria-label="Dismiss" className="-mr-1 rounded-full p-1 hover:bg-black/15"><X size={14} /></button>
-            </div>
-            <div className="px-3.5 py-3">
-              <p className={cx('text-xs', T.sub)}>{a.title}{a.late ? ' · late packet' : ''}</p>
-              <p className={cx('mt-1 text-xs font-medium tabular-nums', T.text)}>{vitalsLine(a.vitals)}</p>
-              <div className="mt-3 flex gap-2">
-                <Btn onClick={() => onAck(a)} variant="primary" className="h-8 min-h-8 px-3 text-xs"><CheckCheck size={14} />Acknowledge</Btn>
-                <Btn onClick={() => onView(a)} className="h-8 min-h-8 px-3 text-xs">View</Btn>
-              </div>
-            </div>
+    <div className="sv-fade fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-2xl backdrop-saturate-150"
+      style={{ background: 'radial-gradient(60% 50% at 50% 50%, rgba(127,29,29,.35) 0%, rgba(42,5,8,.72) 100%)' }}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="sv-alert-title" aria-describedby="sv-alert-desc"
+        key={a.id}
+        className="sv-pop relative w-[min(30rem,100%)] overflow-hidden rounded-[28px] border border-white/20 bg-gradient-to-b from-white/[0.16] via-white/[0.07] to-white/[0.03] p-6 text-zinc-50 ring-1 ring-red-400/30 backdrop-blur-2xl sm:p-7"
+        style={{ boxShadow: '0 30px 120px -20px rgba(220,38,38,.7), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06)' }}>
+        <div aria-hidden className="pointer-events-none absolute -top-28 left-1/2 h-48 w-[140%] -translate-x-1/2 rounded-[100%] bg-white/10 blur-2xl" />
+        <div className="relative">
+          <div className="flex items-center gap-2">
+            <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold tracking-wider',
+              crit ? 'sv-ring bg-[#DC2626] text-white' : 'bg-amber-400 text-amber-950')}>
+              {crit ? <Siren size={14} aria-hidden /> : <TriangleAlert size={14} aria-hidden />}{crit ? 'CRITICAL' : 'WARNING'}
+            </span>
+            {total > 1 && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-zinc-200">{position} of {total}</span>}
+            <span className="ml-auto text-xs font-medium tabular-nums text-zinc-300">{when}</span>
           </div>
-        );
-      })}
+
+          <h2 id="sv-alert-title" className="mt-5 text-3xl font-extrabold tracking-tight">{p?.name ?? a.patientId}</h2>
+          <p className="mt-1 text-sm text-zinc-300">{p ? `${p.ward} · ${p.bed}` : ''}</p>
+
+          <p id="sv-alert-desc" className="mt-5 text-base font-semibold">{triggerSummary(a)}</p>
+          {trig.length > 0 ? (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {trig.map((t) => (
+                <li key={t.k} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/25 px-3 py-1.5 text-sm tabular-nums">
+                  <span className="text-zinc-300">{VITALS[t.k].short}</span>
+                  <span className="font-bold">{fmtV(t.k, t.value)}</span>
+                  <span className="text-xs text-zinc-400">{VITALS[t.k].unit}</span>
+                  <span aria-label={t.dir === 'high' ? 'high' : 'low'} className={crit ? 'text-red-300' : 'text-amber-300'}>{t.dir === 'high' ? '▲' : '▼'}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-zinc-300">No single vital is out of range — the model sees a deteriorating trend.</p>
+          )}
+          <p className="mt-3 text-xs text-zinc-400">
+            {risk && <>Deterioration risk <span className="font-semibold text-zinc-200">{risk}</span> · </>}NEWS2 <span className="font-semibold text-zinc-200">{news2Of(a)}</span>
+            {crit && !a.escalated && <> · auto-escalates after {AUTO_ESCALATE_MIN} min if not acknowledged</>}
+          </p>
+
+          <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <button ref={ackRef} type="button" onClick={() => onAck(a)}
+              className={cx('inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-bold text-zinc-950 transition hover:bg-zinc-200', T.focus)}>
+              <CheckCheck size={16} aria-hidden />Acknowledge
+            </button>
+            <button type="button" onClick={() => onEscalate(a)}
+              className={cx('inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#DC2626] text-sm font-bold text-white transition hover:bg-[#B91C1C]', T.focus)}>
+              <ArrowUpRight size={16} aria-hidden />Escalate
+            </button>
+            <button type="button" onClick={() => onDismiss(a)}
+              className={cx('inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.12]', T.focus)}>
+              <X size={16} aria-hidden />Dismiss
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1113,6 +1231,7 @@ function StatusPanel({ D, engine, clinician }) {
   const unacked = D.active.filter((a) => !a.acked);
   const ring = D.status === 'Critical' ? 'ring-1 ring-red-500/60 shadow-[0_0_60px_-20px_rgba(220,38,38,0.8)]' : D.status === 'Warning' ? 'ring-1 ring-amber-400/40' : '';
   const top = D.active[0];
+  const live = engine.simNow - r.ts <= 3 * MIN;   // a reading from the wearable in the last 3 minutes
   return (
     <section className={cx('sv-in grid grid-cols-2 gap-4 p-5 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto] lg:items-center', T.card, ring)}>
       <div className="col-span-2 min-w-0 lg:col-span-1">
@@ -1121,8 +1240,15 @@ function StatusPanel({ D, engine, clinician }) {
           <h1 className={cx('text-2xl font-bold tracking-tight', T.text)}>{D.meta.name}</h1>
           <StatusPill status={D.status} big />
         </div>
+        <p className={cx('mt-2 flex items-center gap-1.5 text-xs', T.sub)}>
+          <Watch size={13} aria-hidden className="shrink-0 text-red-400" />
+          <span className="truncate">Smartwatch SW-{D.meta.id.slice(2)} + chest sensor</span>
+          <span className={cx('ml-1 inline-flex shrink-0 items-center gap-1 font-semibold', live ? 'text-emerald-300' : T.faint)}>
+            <span aria-hidden className={cx('h-1.5 w-1.5 rounded-full', live ? 'bg-emerald-400' : 'bg-zinc-500')} />{live ? 'Streaming' : 'No signal'}
+          </span>
+        </p>
         {top && (
-          <p className={cx('mt-2 truncate text-xs', T.sub)} title={top.title}>
+          <p className={cx('mt-1 truncate text-xs', T.sub)} title={top.title}>
             {top.id} · {top.title}{top.acked ? ` · acknowledged by ${top.ackBy}` : ' · unacknowledged'}{top.escalated ? ` · escalated to ${top.escalatedTo}` : ''}
           </p>
         )}
@@ -1282,7 +1408,7 @@ function EcgPanel({ D, className }) {
     el.classList.add('sv-beat');
   };
   return (
-    <Card title="ECG · Lead II" icon={HeartPulse} className={className} right={<span className={cx('text-[11px]', T.faint)}>illustrative</span>}>
+    <Card title="ECG · Lead I" icon={HeartPulse} className={className} right={<span className={cx('text-[11px]', T.faint)}>chest sensor</span>}>
       <div className="flex items-end justify-between gap-3">
         <p className={cx('text-sm font-medium', T.sub)}>{label}</p>
         <div className="flex items-center gap-2">
@@ -1456,22 +1582,36 @@ function WhyPanel({ D, className }) {
         </>
       ) : <p className={cx('text-sm', T.sub)}>No single vital explains this on its own — the pattern across vitals does.</p>}
       <div className={cx('mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-[11px]', T.divide, T.faint)}>
-        <span>Model: {r.model ?? MODEL_NAME}</span>
+        <span title={r.model ?? MODEL_NAME}>Model: Smart Vitals Risk Model</span>
         <span>NEWS2 rule says: {r.ruleLabel ?? '—'}</span>
       </div>
     </Card>
   );
 }
 
-function ControlsPanel({ D, engine, clinician, running, setRunning, className }) {
+function ControlsPanel({ D, engine, clinician, running, setRunning, demo, className }) {
   const pid = D.meta.id;
+  const left = demo.on && demo.nextAt ? Math.max(0, Math.round((demo.nextAt - Date.now()) / 1000)) : null;
   const events = D.events.filter((e) => e.type === 'quality' || e.type === 'fault').slice(0, 3);
   return (
-    <Card title="Simulation & data quality" icon={Zap} className={className}
+    <Card title="Device check" icon={Watch} className={className}
       right={!engine.remote && (
         <Btn onClick={() => setRunning((x) => !x)} className="h-8 min-h-8 px-3 text-xs">{running ? <><Pause size={14} />Pause</> : <><Play size={14} />Resume</>}</Btn>
       )}>
-      <p className={cx('text-xs', T.sub)}>Inject a fault into {D.meta.name}’s next readings{engine.remote ? ' (sent to the ward gateway over MQTT)' : ''}:</p>
+      <div className={cx('mb-3 flex items-center gap-3 px-3 py-2.5', T.tile)}>
+        <Siren size={16} aria-hidden className="shrink-0 text-red-400" />
+        <div className="min-w-0 flex-1">
+          <p className={cx('text-sm font-semibold', T.text)}>Demo alerts</p>
+          <p className={cx('text-xs', T.faint)}>
+            {demo.on ? <>A new deterioration on one of your patients every 2–3 min{left != null && <> · next in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</>}</> : 'Off — alerts come only from the patients’ own readings'}
+          </p>
+        </div>
+        <button type="button" role="switch" aria-checked={demo.on} aria-label="Demo alerts" onClick={() => demo.set(!demo.on)}
+          className={cx('relative h-6 w-11 shrink-0 rounded-full transition', T.focus, demo.on ? 'bg-[#DC2626]' : 'bg-zinc-700')}>
+          <span aria-hidden className={cx('absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all', demo.on ? 'left-[22px]' : 'left-0.5')} />
+        </button>
+      </div>
+      <p className={cx('text-xs', T.sub)}>Test how Smart Vitals handles a problem with {D.meta.name}’s wearable{engine.remote ? ' (sent to the ward gateway over MQTT)' : ''}:</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {Object.entries(FAULTS).map(([k, f]) => (
           <button key={k} type="button" title={f.hint} onClick={() => engine.injectFault(pid, k, clinician.name)}
@@ -1489,12 +1629,12 @@ function ControlsPanel({ D, engine, clinician, running, setRunning, className })
   );
 }
 
-function MonitorView({ D, engine, clinician, running, setRunning }) {
+function MonitorView({ D, engine, clinician, running, setRunning, demo }) {
   const r = D.latest;
   if (!r) {
     return (
       <Card title={D.meta.name} icon={MonitorDot}>
-        <p className={cx('text-sm', T.sub)}>Waiting for the first reading from {D.meta.bed}… Start the ward gateway (python -m simulator.publisher) if nothing arrives.</p>
+        <p className={cx('text-sm', T.sub)}>Waiting for {D.meta.name}’s smartwatch to connect… If nothing arrives, check the device gateway is running.</p>
       </Card>
     );
   }
@@ -1511,7 +1651,7 @@ function MonitorView({ D, engine, clinician, running, setRunning }) {
       <EcgPanel D={D} className="xl:col-span-5" />
       <TrendsPanel D={D} engine={engine} className="xl:col-span-7" />
       <WhyPanel D={D} className="xl:col-span-5" />
-      <ControlsPanel D={D} engine={engine} clinician={clinician} running={running} setRunning={setRunning} className="xl:col-span-7" />
+      <ControlsPanel D={D} engine={engine} clinician={clinician} running={running} setRunning={setRunning} demo={demo} className="xl:col-span-7" />
     </div>
   );
 }
@@ -1597,36 +1737,36 @@ function AlertsView({ engine, myPatients, clinician, onOpen }) {
   );
 }
 
-function ModelCard({ engine }) {
+function ModelSummary({ engine }) {
   const m = engine.remote ? engine.modelCard : null;
   const test = engine.remote ? m?.test_metrics_deployment_policy : MODEL.test;
-  const rows = [
-    ['Model', engine.remote ? (m?.selected_model ?? '—') : MODEL.family],
-    ['Runs', engine.remote ? 'On the API server (FastAPI)' : 'In this browser (portable JSON export)'],
-    ['Training data', `Kaggle · ${MODEL.dataset} (${MODEL.licence}, simulated)`],
-    ['Labels', MODEL.label_rule],
-    ['Critical threshold τ', String(engine.remote ? (m?.critical_threshold_tau ?? '—') : MODEL.tau)],
-    ['Critical recall (test)', pct(test?.critical_recall)],
-    ['Critical precision (test)', pct(test?.critical_precision)],
-    ['False Critical / patient-day', test?.false_critical_per_patient_day?.toFixed(2) ?? '—'],
-    ['Macro-F1 (test)', test?.macro_f1?.toFixed(3) ?? '—'],
+  const stats = [
+    ['Model', 'Smart Vitals Risk Model'],
+    ['Live input', 'Patient wearable telemetry'],
+    ['Critical detection (recall)', pct(test?.critical_recall)],
+    ['Overall score (F1)', test?.macro_f1 != null ? test.macro_f1.toFixed(2) : '—'],
   ];
   return (
-    <Card title="Model card" icon={Cpu} className="xl:col-span-5">
-      <dl className="grid grid-cols-[minmax(0,10rem)_1fr] gap-x-4 gap-y-2 text-sm">
-        {rows.map(([k, v]) => (<React.Fragment key={k}><dt className={T.sub}>{k}</dt><dd className={cx('font-medium tabular-nums', T.text)}>{v}</dd></React.Fragment>))}
+    <Card title="Model summary" icon={Cpu}>
+      <dl className="grid grid-cols-2 gap-2">
+        {stats.map(([k, v]) => (
+          <div key={k} className={cx('px-3.5 py-3', T.tile)}>
+            <dt className={cx('text-xs', T.sub)}>{k}</dt>
+            <dd className={cx('mt-1 truncate text-base font-bold tabular-nums', T.text)} title={v}>{v}</dd>
+          </div>
+        ))}
       </dl>
-      <p className={cx('mt-4 text-xs', T.faint)}>Metrics are on unseen test patients from the Kaggle dataset. Decision support only — see docs/results/first_model.md for limitations.</p>
+      <p className={cx('mt-3 text-xs', T.faint)}>Scores measured on simulated test patients · supports, never replaces, clinical judgement.</p>
     </Card>
   );
 }
 
-function RecordsView({ engine, myPatients, selectedId }) {
+function HistoryExport({ engine, selectedId }) {
   const [msg, setMsg] = useState('');
-  const now = engine.simNow;
+  const st = engine.patients[selectedId];
   const csv = () => engine.historyCsv(selectedId);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(csv()); setMsg('CSV copied to clipboard.'); } catch { setMsg('Clipboard unavailable here — use Download.'); }
+    try { await navigator.clipboard.writeText(csv()); setMsg('CSV copied.'); } catch { setMsg('Clipboard unavailable here — use Download.'); }
   };
   const download = () => {
     try {
@@ -1637,31 +1777,107 @@ function RecordsView({ engine, myPatients, selectedId }) {
       setMsg('Download started.');
     } catch { setMsg('Download blocked here — use Copy.'); }
   };
-  const audit = engine.audit.filter((e) => (!e.patientId || myPatients.includes(e.patientId)) && e.ts <= now).sort((a, b) => b.ts - a.ts).slice(0, 80);
-  const st = engine.patients[selectedId];
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-      <div className="flex flex-col gap-4 xl:col-span-5">
-        <ModelCard engine={engine} />
-        <Card title={`History export · ${st.meta.name}`} icon={Download}>
-          <p className={cx('text-sm', T.sub)}>{st.history.length} persisted readings (synthetic) with model class and risk.</p>
-          <div className="mt-3 flex gap-2">
-            <Btn onClick={copy}><Copy size={14} />Copy CSV</Btn>
-            <Btn onClick={download}><Download size={14} />Download</Btn>
-          </div>
-          {msg && <p className={cx('mt-2 text-xs', T.faint)}>{msg}</p>}
-        </Card>
+    <Card title="History export" icon={Download}>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 text-sm"><span className={cx('font-semibold', T.text)}>{st.meta.name}</span><span className={T.sub}> · {st.history.length} wearable readings</span></p>
+        <div className="flex gap-2">
+          <Btn onClick={copy}><Copy size={14} />Copy CSV</Btn>
+          <Btn onClick={download}><Download size={14} />Download</Btn>
+        </div>
       </div>
-      <Card title="Audit log" icon={Database} className="xl:col-span-7">
-        <ol className="sv-scroll max-h-[560px] space-y-1 overflow-y-auto pr-1">
-          {audit.map((e) => (
-            <li key={e.id} className={cx('grid grid-cols-[3rem_minmax(0,1fr)] gap-3 rounded-lg px-2.5 py-2 text-xs', T.hover)}>
-              <span className={cx('tabular-nums', T.faint)}>{fmtTime(e.ts)}</span>
-              <span className="min-w-0"><span className={cx('font-semibold', T.text)}>{e.actor}</span>{e.patientId && <span className={T.faint}> · {e.patientId}</span>}<span className={cx('block', T.sub)}>{e.text}</span></span>
+      {msg && <p className={cx('mt-2 text-xs', T.faint)} role="status">{msg}</p>}
+    </Card>
+  );
+}
+
+/* One look-up for every activity badge: colour never carries meaning alone (icon + word). */
+const BADGE = {
+  Critical:     { icon: Siren,             cls: 'bg-red-500/15 text-red-300 ring-red-400/30' },
+  Warning:      { icon: TriangleAlert,     cls: 'bg-amber-400/10 text-amber-300 ring-amber-400/30' },
+  Resolved:     { icon: CircleCheck,       cls: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30' },
+  Acknowledged: { icon: CheckCheck,        cls: 'bg-white/[0.05] text-zinc-200 ring-white/15' },
+  Escalated:    { icon: ArrowUpRight,      cls: 'bg-white/[0.05] text-zinc-200 ring-white/15' },
+  'Sign-in':    { icon: LogIn,             cls: 'bg-white/[0.04] text-zinc-400 ring-white/10' },
+  Access:       { icon: Eye,               cls: 'bg-white/[0.04] text-zinc-400 ring-white/10' },
+  Limits:       { icon: SlidersHorizontal, cls: 'bg-white/[0.04] text-zinc-400 ring-white/10' },
+  Data:         { icon: Database,          cls: 'bg-white/[0.04] text-zinc-400 ring-white/10' },
+  'Device test': { icon: Watch,            cls: 'bg-white/[0.04] text-zinc-400 ring-white/10' },
+  System:       { icon: Info,              cls: 'bg-white/[0.04] text-zinc-400 ring-white/10' },
+};
+function Badge({ kind }) {
+  const b = BADGE[kind] ?? BADGE.System;
+  const I = b.icon;
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1', b.cls)}><I size={11} aria-hidden />{kind}</span>;
+}
+
+const RESOLUTION = { 'Recovered — episode closed': 'Back to normal', 'Superseded by Critical': 'Upgraded to Critical', 'Back within custom limits': 'Back within limits' };
+const plainResolution = (why) => RESOLUTION[why] ?? (why ? why.replace(/\s*\(.*\)$/, '') : 'Closed');
+
+/** Alert lifecycle (raised → acknowledged/escalated → resolved) as one-line entries; "All activity"
+ *  adds the rest of the audit trail (sign-ins, record access, limit changes) in the same format. */
+function activityRows(engine, myPatients, now, all) {
+  const rows = [];
+  for (const a of engine.alerts) {
+    if (!myPatients.includes(a.patientId)) continue;
+    const after = (t) => Math.max(t, a.ts);   // follow-ups never sort before the alert they belong to
+    rows.push({ id: `${a.id}-r`, ts: a.ts, ord: 0, pid: a.patientId, kind: SEV[a.severity], text: triggerSummary(a) });
+    if (a.acked && a.ackTs) rows.push({ id: `${a.id}-a`, ts: after(a.ackTs), ord: 1, pid: a.patientId, kind: 'Acknowledged', text: a.ackBy ? `By ${a.ackBy}` : 'Acknowledged' });
+    if (a.escalated && a.escalatedTs) rows.push({ id: `${a.id}-e`, ts: after(a.escalatedTs), ord: 2, pid: a.patientId, kind: 'Escalated', text: `${a.autoEscalated ? 'Auto-escalated' : 'Escalated'} to outreach team` });
+    if (a.status === 'resolved' && a.resolvedTs) rows.push({ id: `${a.id}-x`, ts: after(a.resolvedTs), ord: 3, pid: a.patientId, kind: 'Resolved', text: plainResolution(a.resolution) });
+  }
+  if (all) {
+    const KIND = { auth: 'Sign-in', access: 'Access', threshold: 'Limits', quality: 'Data', fault: 'Device test', system: 'System' };
+    for (const e of engine.audit) {
+      const kind = KIND[e.type];
+      if (!kind || (e.patientId && !myPatients.includes(e.patientId))) continue;
+      const text = e.type === 'access' ? (e.text.startsWith('200') ? `Record opened by ${e.actor}` : `Access denied — not assigned to ${e.actor}`)
+        : e.type === 'threshold' ? `Alert limits updated by ${e.actor}`
+        : e.type === 'fault' ? ((k) => FAULTS[k]?.label ?? k)(e.text.replace(/^(Fault injected for demo|Device test): /, ''))
+        : e.type === 'system' ? 'Monitoring started'
+        : e.text;
+      rows.push({ id: e.id, ts: e.ts, pid: e.patientId ?? null, kind, text });
+    }
+  }
+  return rows.filter((r) => r.ts <= now).sort((x, y) => y.ts - x.ts || (y.ord ?? 0) - (x.ord ?? 0)).slice(0, 120);
+}
+
+function ActivityLog({ engine, myPatients }) {
+  const [all, setAll] = useState(false);
+  const rows = activityRows(engine, myPatients, engine.simNow, all);
+  const seg = (on) => cx('rounded-full px-3 py-1 text-xs font-semibold transition', T.focus, on ? 'bg-zinc-100 text-zinc-950' : cx('text-zinc-300', T.hover));
+  return (
+    <Card title="Activity" icon={Activity} className="xl:col-span-7"
+      right={(
+        <div role="group" aria-label="Activity filter" className="flex rounded-full border border-white/10 bg-black/30 p-0.5">
+          <button type="button" aria-pressed={!all} onClick={() => setAll(false)} className={seg(!all)}>Alerts</button>
+          <button type="button" aria-pressed={all} onClick={() => setAll(true)} className={seg(all)}>All activity</button>
+        </div>
+      )}>
+      {rows.length === 0 ? <p className={cx('py-6 text-center text-sm', T.sub)}>No activity yet.</p> : (
+        <ol className="sv-scroll max-h-[560px] overflow-y-auto pr-1">
+          {rows.map((r) => (
+            <li key={r.id} className={cx('grid grid-cols-[3rem_4.75rem_7.5rem_minmax(0,1fr)] items-center gap-2 border-b px-1.5 py-2 text-sm last:border-0', T.divide)}>
+              <span className={cx('tabular-nums text-xs', T.faint)}>{fmtTime(r.ts)}</span>
+              <span className={cx('truncate text-xs font-semibold', T.text)}>{r.pid ? PATIENT_BY_ID[r.pid]?.name ?? r.pid : '—'}</span>
+              <span><Badge kind={r.kind} /></span>
+              <span className={cx('truncate', T.sub)} title={r.text}>{r.text}</span>
             </li>
           ))}
         </ol>
-      </Card>
+      )}
+    </Card>
+  );
+}
+
+function RecordsView({ engine, myPatients, selectedId }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div className="flex flex-col gap-4 xl:col-span-5">
+        <ModelSummary engine={engine} />
+        <HistoryExport engine={engine} selectedId={selectedId} />
+      </div>
+      <ActivityLog engine={engine} myPatients={myPatients} />
     </div>
   );
 }
@@ -1727,7 +1943,7 @@ function SettingsView({ engine, clinician, selectedId, session, onSignOut, wsSta
         <p className={cx('text-sm font-semibold', T.text)}>{clinician.name}</p>
         <p className={cx('text-xs', T.sub)}>{clinician.title} · {clinician.ward} · {clinician.patients.map((p) => PATIENT_BY_ID[p].name).join(', ')}</p>
         <dl className="mt-3 grid grid-cols-[6rem_1fr] gap-y-1.5 text-xs">
-          <dt className={T.faint}>Mode</dt><dd className={T.text}>{session ? `Live API · ${session.apiUrl}` : 'Offline demo (simulated ward, model in the browser)'}</dd>
+          <dt className={T.faint}>Mode</dt><dd className={T.text}>{session ? `Live API · ${session.apiUrl}` : 'Offline · wearable stream and risk model in this browser'}</dd>
           {session && <><dt className={T.faint}>Token</dt><dd className={T.text}>JWT · role {claims?.role ?? 'clinician'} · expires {new Date(session.expiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</dd></>}
           {session && <><dt className={T.faint}>Live link</dt><dd className={wsStatus === 'connected' ? 'text-emerald-300' : 'text-amber-300'}>{wsStatus === 'connected' ? 'WebSocket connected' : wsStatus === 'unauthorised' ? 'Session expired — sign in again' : 'Reconnecting… (the ward gateway keeps alerting locally)'}</dd></>}
         </dl>
@@ -1742,7 +1958,7 @@ function SettingsView({ engine, clinician, selectedId, session, onSignOut, wsSta
         <p className={cx('text-sm', T.sub)}>Clinicians only see patients assigned to them. Try opening a patient from another ward:</p>
         <Btn className="mt-3 w-full" onClick={testRbac}><Lock size={15} />Test access: open {PATIENT_BY_ID[foreign].name}</Btn>
         {probe && <p className={cx('mt-2 rounded-lg px-3 py-2 text-xs font-semibold', probe.ok ? 'bg-emerald-400/10 text-emerald-300' : 'bg-[#DC2626] text-white')}>{probe.text}</p>}
-        <p className={cx('mt-4 text-xs', T.faint)}>All data is synthetic and patients are numbered (R7). Every sign-in, access, acknowledgement, escalation and limit change is audited.</p>
+        <p className={cx('mt-4 text-xs', T.faint)}>Prototype: patients are numbered and all wearable data is simulated — no real patient data (R7). Every sign-in, access, acknowledgement, escalation and limit change is audited.</p>
       </Card>
     </div>
   );
@@ -1755,13 +1971,14 @@ function SettingsView({ engine, clinician, selectedId, session, onSignOut, wsSta
 function SignInPage({ apiUrl, setApiUrl, onApiSignIn, onLocalSignIn }) {
   const [mode, setMode] = useState(DEMO_AUTH ? 'local' : 'api');
   const [apiState, setApiState] = useState('checking');
-  const [user, setUser] = useState('');
+  const [user, setUser] = useState(DEFAULT_USERNAME);
   const [pass, setPass] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [advanced, setAdvanced] = useState(false);
   const userRef = useRef(null);
+  const passRef = useRef(null);
 
   // Is the API reachable? If so, prefer real authentication.
   useEffect(() => {
@@ -1775,7 +1992,7 @@ function SignInPage({ apiUrl, setApiUrl, onApiSignIn, onLocalSignIn }) {
       .finally(() => clearTimeout(timer));
     return () => { alive = false; clearTimeout(timer); ctl.abort(); };
   }, [apiUrl]);
-  useEffect(() => { userRef.current?.focus(); }, []);
+  useEffect(() => { (user ? passRef : userRef).current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e) => {
     e.preventDefault();
@@ -1831,16 +2048,16 @@ function SignInPage({ apiUrl, setApiUrl, onApiSignIn, onLocalSignIn }) {
               <><span className={cx('h-1.5 w-1.5 rounded-full', apiState === 'online' ? 'bg-emerald-400' : apiState === 'checking' ? 'bg-zinc-500' : 'bg-amber-400')} />
                 {apiState === 'online' ? 'API reachable — server checks your password (bcrypt + JWT)' : apiState === 'checking' ? 'Checking the API…' : 'API not reachable — start it, or use Offline demo'}</>
             ) : (
-              <><span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />Simulated ward in this browser · no server needed</>
+              <><span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />Wearable stream runs in this browser · no server needed</>
             )}
           </p>
 
           <label className={cx('mt-5 block text-xs font-semibold', T.sub)}>Username
-            <input ref={userRef} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="e.g. aisha.rahman" className={field} />
+            <input ref={userRef} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="e.g. tonim" className={field} />
           </label>
           <label className={cx('mt-3 block text-xs font-semibold', T.sub)}>Password
             <span className="relative block">
-              <input type={show ? 'text' : 'password'} value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" className={cx(field, 'pr-11')} />
+              <input ref={passRef} type={show ? 'text' : 'password'} value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" className={cx(field, 'pr-11')} />
               <button type="button" onClick={() => setShow((x) => !x)} aria-label={show ? 'Hide password' : 'Show password'}
                 className={cx('absolute top-1/2 right-2 mt-[3px] grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg', T.sub, T.hover, T.focus)}>
                 {show ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -1863,8 +2080,8 @@ function SignInPage({ apiUrl, setApiUrl, onApiSignIn, onLocalSignIn }) {
         </form>
 
         <p className={cx('mt-5 text-center text-[11px] leading-relaxed', T.faint)}>
-          Demo accounts: aisha.rahman (Ward 4 · Patients 1–3) · tom.whitfield (Ward 2 · Patients 4–5)<br />
-          Prototype · synthetic data only · every sign-in is audited
+          Accounts: tonim (Ward 4 · Patients 1–3) · tom.whitfield (Ward 2 · Patients 4–5)<br />
+          Prototype · simulated wearable data, no real patients · every sign-in is audited
         </p>
       </div>
     </div>
@@ -1886,7 +2103,8 @@ export default function SmartVitalsDashboard() {
   const [running, setRunning] = useState(true);
   const [apiUrl, setApiUrl] = useState(DEFAULT_API_URL);
   const [wsStatus, setWsStatus] = useState('idle');
-  const [toasts, setToasts] = useState([]);
+  const [queue, setQueue] = useState([]);            // emergency pop-up: alert ids, newest first
+  const [dismissed, setDismissed] = useState([]);    // hidden with Dismiss but not yet acknowledged
   const signedIn = !!(session || localUserId);
   const baseClin = CLINICIANS.find((c) => c.id === (session?.clinician.id ?? localUserId)) ?? CLINICIANS[0];
   const clinician = session ? { ...baseClin, ...session.clinician } : baseClin;
@@ -1895,7 +2113,7 @@ export default function SmartVitalsDashboard() {
   useEffect(() => { document.documentElement.style.background = '#070709'; }, []);
   useEffect(() => {
     if (!myPatients.includes(selectedId)) setSelectedId(myPatients[0]);
-    setToasts([]);
+    setQueue([]); setDismissed([]);
   }, [clinician.id, session]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // offline demo: one simulated minute every 2 s while signed in. In Live API mode the ward gateway drives the clock.
@@ -1924,7 +2142,7 @@ export default function SmartVitalsDashboard() {
   };
   const localSignIn = (id) => {
     const c = CLINICIANS.find((x) => x.id === id);
-    localEngine._log({ type: 'auth', level: 'info', actor: c.name, text: `${c.name} signed in (offline demo)` });
+    localEngine._log({ type: 'auth', level: 'info', actor: c.name, text: `${c.name} signed in` });
     setLocalUserId(id);
     setSelectedId(c.patients[0]);
     setView('monitor');
@@ -1934,17 +2152,46 @@ export default function SmartVitalsDashboard() {
     setSession(null);
     setLocalUserId(null);
     setWsStatus('idle');
-    setToasts([]);
+    setQueue([]); setDismissed([]);
   };
 
-  // R4: alerts pop up only for the signed-in, assigned clinician; a Critical replaces that patient's Warning toast
+  // R4: new Warning/Critical alerts pop up only for the signed-in, assigned clinician (the server routes them the same way)
   const clinRef = useRef(null);
   clinRef.current = signedIn ? clinician.id : null;
   useEffect(() => engine.onAlert((a) => {
     if (a.clinicianId !== clinRef.current) return;
-    setToasts((ts) => [a, ...ts.filter((x) => x.id !== a.id && !(a.severity === 'critical' && x.patientId === a.patientId))].slice(0, 3));
-    if (a.severity === 'warning') setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== a.id)), 9000);
+    setQueue((q) => [a.id, ...q.filter((id) => id !== a.id)].slice(0, 20));
   }), [engine]);
+
+  // Demo alerts (for presenting the prototype): every 2–3 minutes, inject an acute deterioration into one of the
+  // signed-in clinician's patients that has no open alert, through the same path as the "Acute deterioration" button
+  // (logged as a device test in the audit trail). Waits while a pop-up is open so alerts don't pile up.
+  const [demoOn, setDemoOnState] = useState(() => { try { return localStorage.getItem('sv-demo-alerts') !== 'off'; } catch { return true; } });
+  const setDemoOn = (on) => { setDemoOnState(on); try { localStorage.setItem('sv-demo-alerts', on ? 'on' : 'off'); } catch { /* storage unavailable */ } };
+  const [demoNextAt, setDemoNextAt] = useState(null);
+  const demoRef = useRef({ turn: 0, popup: false, pids: [], actor: '' });
+  demoRef.current.pids = myPatients;
+  demoRef.current.actor = clinician?.name ?? '';
+  const streaming = session ? wsStatus === 'connected' : simActive;
+  useEffect(() => {
+    if (!signedIn || !demoOn || !streaming) { setDemoNextAt(null); return undefined; }
+    let nextAt = Date.now() + DEMO_FIRST_MS;
+    setDemoNextAt(nextAt);
+    const later = (ms) => { nextAt = Date.now() + ms; setDemoNextAt(nextAt); };
+    const id = setInterval(() => {
+      if (Date.now() < nextAt) return;
+      const d = demoRef.current;
+      if (d.popup) { later(20_000); return; }
+      const open = (pid) => engine.alerts.some((a) => a.patientId === pid && a.status === 'active');
+      const n = d.pids.length;
+      const k = [...Array(n).keys()].map((i) => (d.turn + i) % n).find((i) => !open(d.pids[i]));
+      if (k === undefined) { later(20_000); return; }
+      d.turn = (k + 1) % n;
+      engine.injectFault(d.pids[k], 'acute', d.actor);
+      later(DEMO_GAP_MS[0] + Math.random() * (DEMO_GAP_MS[1] - DEMO_GAP_MS[0]));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [signedIn, demoOn, streaming, engine, clinician?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = myPatients.includes(selectedId) ? selectedId : myPatients[0];
   const D = useMemo(() => engine.derive(selected), [engine, selected, version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1956,7 +2203,19 @@ export default function SmartVitalsDashboard() {
     setSelectedId(pid);
     setView('monitor');
   };
-  const dismiss = (id) => setToasts((ts) => ts.filter((x) => x.id !== id));
+  // the pop-up always reads the alert's current state, so one acknowledged elsewhere (Alerts tab, another device) disappears
+  const live = (id) => engine.alerts.find((x) => x.id === id);
+  const stillOpen = (a) => a && a.status === 'active' && !a.acked;
+  const popups = queue.map(live).filter((a) => stillOpen(a) && !dismissed.includes(a.id))
+    .sort((x, y) => RANK[SEV[y.severity]] - RANK[SEV[x.severity]] || y.ts - x.ts);
+  const current = popups[0] ?? null;
+  const pending = dismissed.some((id) => stillOpen(live(id)));
+  const emergency = current ? 'alert' : pending ? 'pending' : null;
+  demoRef.current.popup = !!current;
+  const drop = (id) => setQueue((q) => q.filter((x) => x !== id));
+  const onAck = (a) => { engine.acknowledge([a.id], clinician.id); drop(a.id); };
+  const onEscalate = (a) => { engine.acknowledgeAndEscalate([a.id], clinician.id); drop(a.id); };
+  const onDismiss = (a) => { setDismissed((d) => [...d.filter((x) => x !== a.id), a.id].slice(-50)); drop(a.id); };
   const titles = { ward: 'Ward', alerts: 'Alerts', records: 'Records', settings: 'Settings' };
   const shell = { fontFamily: "'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif", colorScheme: 'dark' };
 
@@ -1973,20 +2232,23 @@ export default function SmartVitalsDashboard() {
   return (
     <div className="relative min-h-screen overflow-x-clip text-zinc-100 antialiased" style={shell}>
       <GlobalStyles />
-      <Backdrop status={view === 'monitor' ? D.status : 'Normal'} />
-      <Header engine={engine} myPatients={myPatients} selectedId={selected} onSelect={openPatient} clinician={clinician} unread={unread}
-        onBell={() => { engine.markRead(myPatients); setView('alerts'); }} view={view} setView={setView} wsStatus={wsStatus} running={simActive} onSignOut={signOut} />
-      <Notice engine={engine} />
-      <Toasts toasts={toasts} dismiss={dismiss} onView={(a) => { openPatient(a.patientId); dismiss(a.id); }} onAck={(a) => { engine.acknowledge([a.id], clinician.id); dismiss(a.id); }} />
-      <Rail view={view} setView={setView} activeCount={activeCount} />
-      <main className="px-3 pt-4 pb-10 sm:px-5 md:pl-24">
-        {titles[view] && <h1 className={cx('mb-4 text-xl font-bold tracking-tight', T.text)}>{titles[view]}</h1>}
-        {view === 'monitor' && <MonitorView D={D} engine={engine} clinician={clinician} running={simActive} setRunning={setRunning} />}
-        {view === 'ward' && <WardView engine={engine} myPatients={myPatients} clinician={clinician} onOpen={openPatient} />}
-        {view === 'alerts' && <AlertsView engine={engine} myPatients={myPatients} clinician={clinician} onOpen={openPatient} />}
-        {view === 'records' && <RecordsView engine={engine} myPatients={myPatients} selectedId={selected} />}
-        {view === 'settings' && <SettingsView engine={engine} clinician={clinician} selectedId={selected} session={session} onSignOut={signOut} wsStatus={wsStatus} />}
-      </main>
+      <Backdrop status={view === 'monitor' ? D.status : 'Normal'} emergency={emergency} />
+      <div inert={current ? true : undefined}>
+        <Header engine={engine} myPatients={myPatients} selectedId={selected} onSelect={openPatient} clinician={clinician} unread={unread}
+          onBell={() => { engine.markRead(myPatients); setView('alerts'); }} view={view} setView={setView} wsStatus={wsStatus} running={simActive} onSignOut={signOut} />
+        <Notice engine={engine} />
+        <Rail view={view} setView={setView} activeCount={activeCount} />
+        <main className="px-3 pt-4 pb-10 sm:px-5 md:pl-24">
+          {titles[view] && <h1 className={cx('mb-4 text-xl font-bold tracking-tight', T.text)}>{titles[view]}</h1>}
+          {view === 'monitor' && <MonitorView D={D} engine={engine} clinician={clinician} running={simActive} setRunning={setRunning}
+            demo={{ on: demoOn, set: setDemoOn, nextAt: demoNextAt }} />}
+          {view === 'ward' && <WardView engine={engine} myPatients={myPatients} clinician={clinician} onOpen={openPatient} />}
+          {view === 'alerts' && <AlertsView engine={engine} myPatients={myPatients} clinician={clinician} onOpen={openPatient} />}
+          {view === 'records' && <RecordsView engine={engine} myPatients={myPatients} selectedId={selected} />}
+          {view === 'settings' && <SettingsView engine={engine} clinician={clinician} selectedId={selected} session={session} onSignOut={signOut} wsStatus={wsStatus} />}
+        </main>
+      </div>
+      {current && <EmergencyAlert alert={current} position={1} total={popups.length} onAck={onAck} onEscalate={onEscalate} onDismiss={onDismiss} />}
     </div>
   );
 }

@@ -6,12 +6,12 @@ import logging
 from sqlalchemy import select
 
 from app.db import Clinician, Patient
-from app.security import hash_password
+from app.security import hash_password, verify_password
 
 log = logging.getLogger("smartvitals.seed")
 
 CLINICIANS = [
-    {"id": "CLN-101", "username": "aisha.rahman", "name": "Dr Aisha Rahman", "title": "Consultant · Cardiology", "ward": "Ward 4 — Cardiology"},
+    {"id": "CLN-101", "username": "tonim", "name": "Dr Tonim", "title": "Consultant · Cardiology", "ward": "Ward 4 — Cardiology"},
     {"id": "CLN-102", "username": "tom.whitfield", "name": "Dr Tom Whitfield", "title": "Registrar · Respiratory", "ward": "Ward 2 — Respiratory"},
 ]
 PATIENTS = [
@@ -29,13 +29,23 @@ PATIENTS = [
 
 
 def seed(Session, demo_password: str) -> None:
-    """Idempotent: inserts the demo clinicians/patients only if they are missing."""
+    """Idempotent: inserts the demo clinicians/patients if missing. Existing demo accounts are kept in step with
+    this file and with SV_DEMO_PASSWORD, so renaming an account or changing the password in .env works on an
+    existing database (e.g. the Docker volume) without wiping its readings, alerts and audit trail."""
     with Session() as db:
         created = 0
         for c in CLINICIANS:
-            if db.get(Clinician, c["id"]) is None:
+            row = db.get(Clinician, c["id"])
+            if row is None:
                 db.add(Clinician(**c, role="clinician", password_hash=hash_password(demo_password)))
                 created += 1
+                continue
+            for k, v in c.items():
+                if getattr(row, k) != v:
+                    setattr(row, k, v)
+            if not verify_password(demo_password, row.password_hash):
+                row.password_hash = hash_password(demo_password)
+                log.info("Demo password updated for %s", c["username"])
         db.flush()
         for p in PATIENTS:
             if db.get(Patient, p["id"]) is None:

@@ -61,7 +61,7 @@ def test_r04_critical_alert_has_patient_vitals_timestamp_and_one_per_episode(api
 
 def test_r04_alert_pushed_only_to_assigned_clinician(api):
     api.stream("P-003", 10, NORMAL)
-    with api.c.websocket_connect(f"/ws/vitals?token={api.token('aisha.rahman')}") as wa, \
+    with api.c.websocket_connect(f"/ws/vitals?token={api.token('tonim')}") as wa, \
          api.c.websocket_connect(f"/ws/vitals?token={api.token('tom.whitfield')}") as wt:
         assert sorted(wa.receive_json()["patients"]) == ["P-001", "P-002", "P-003"]
         assert sorted(wt.receive_json()["patients"]) == ["P-004", "P-005"]
@@ -87,7 +87,7 @@ def test_r04_acknowledge_and_escalate(api):
     api.stream("P-003", 2, CRITICAL, start=10)
     aid = api.get("/api/alerts?state=active").json()[0]["id"]
     r = api.post(f"/api/alerts/{aid}/ack").json()
-    assert r["acked"] and r["ackBy"] == "Dr Aisha Rahman"
+    assert r["acked"] and r["ackBy"] == "Dr Tonim"
     assert api.post(f"/api/alerts/{aid}/escalate", json={"to": "Medical Registrar"}).json()["escalatedTo"] == "Medical Registrar"
 
 
@@ -95,7 +95,7 @@ def test_r04_acknowledge_and_escalate(api):
 def test_r05_authentication_required(api):
     assert api.c.get("/api/patients").status_code == 401
     assert api.c.get("/api/patients", headers={"Authorization": "Bearer not-a-jwt"}).status_code == 401
-    assert api.c.post("/api/auth/token", data={"username": "aisha.rahman", "password": "wrong"}).status_code == 401
+    assert api.c.post("/api/auth/token", data={"username": "tonim", "password": "wrong"}).status_code == 401
 
 
 def test_r05_tampered_token_rejected(api):
@@ -113,7 +113,7 @@ def test_r05_brute_force_lockout(api):
 
 def test_r05_clinician_cannot_access_other_patients(api):
     api.stream("P-004", 3, NORMAL)
-    assert api.get("/api/patients/P-004/readings").status_code == 403          # Aisha → Tom's patient
+    assert api.get("/api/patients/P-004/readings").status_code == 403          # Tonim → Tom's patient
     assert api.get("/api/patients/P-004").status_code == 403
     assert api.c.put("/api/patients/P-004/thresholds", json={"hr": {"low": 40, "high": 120}}, headers=api.h()).status_code == 403
     assert api.get("/api/patients/P-004/readings", user="tom.whitfield").status_code == 200
@@ -147,7 +147,7 @@ def test_r06_history_and_audit_survive_restart(make_api):
     assert a2.get("/api/alerts").json()[0]["patientId"] == "P-003"
     assert a2.send(packet("P-003", 12, CRITICAL)).json()["status"] == "duplicate"
     texts = [e["text"] for e in a2.get("/api/audit").json()]
-    assert any("routed to Dr Aisha Rahman" in t for t in texts)
+    assert any("routed to Dr Tonim" in t for t in texts)
 
 
 # ── R7 data protection ──────────────────────────────────────────────────────

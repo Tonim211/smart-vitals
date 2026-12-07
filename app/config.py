@@ -42,7 +42,7 @@ class Settings:
     control_topic: str = field(default_factory=lambda: os.getenv("SV_CONTROL_TOPIC", "medlink/control/faults"))
     sim_control_enabled: bool = field(default_factory=lambda: _bool("SV_SIM_CONTROL", True))
     cors_origins: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv(
-        "SV_CORS_ORIGINS", "http://localhost:5173,http://localhost:8080,http://127.0.0.1:5173").split(",") if o.strip()])
+        "SV_CORS_ORIGINS", "http://localhost:5173,http://localhost:8765,http://127.0.0.1:5173").split(",") if o.strip()])
     escalate_after_min: int = field(default_factory=lambda: int(os.getenv("SV_ESCALATE_AFTER_MIN", "5")))
     attribution: bool = field(default_factory=lambda: _bool("SV_ATTRIBUTION", True))
 

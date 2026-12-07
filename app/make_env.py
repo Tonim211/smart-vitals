@@ -4,7 +4,7 @@
     python -m app.make_env --password "<choose>"   # pick your own demo password
     python -m app.make_env --force                 # overwrite an existing .env
 
-One demo password signs in both clinician accounts (aisha.rahman, tom.whitfield):
+One demo password signs in both clinician accounts (tonim, tom.whitfield):
   * on the API it is checked with bcrypt against SV_DEMO_PASSWORD (real authentication: JWT, lockout, audit);
   * the dashboard's offline demo mode only receives VITE_SV_DEMO_AUTH — a salted PBKDF2-SHA256 hash — so the
     plain password is never in source code or in the browser bundle.
@@ -20,7 +20,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ITERATIONS = 150_000
-USERS = "aisha.rahman (Ward 4 · Patients 1–3), tom.whitfield (Ward 2 · Patients 4–5)"
+USERS = "tonim (Ward 4 · Patients 1–3), tom.whitfield (Ward 2 · Patients 4–5)"
+
+
+def env_value(v: str) -> str:
+    """Quote a .env value that has spaces or special characters (e.g. a passphrase with a space).
+    Single quotes are read literally by both Docker Compose and python-dotenv."""
+    if v and not any(ch.isspace() or ch in "\"'#\\$" for ch in v):
+        return v
+    if "'" not in v:
+        return f"'{v}'"
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def demo_auth_hash(password: str, salt: bytes | None = None, iterations: int = ITERATIONS) -> str:
@@ -56,8 +66,8 @@ def main(argv=None) -> int:
         "SV_ENV=development\n"
         f"SV_SECRET_KEY={secrets.token_urlsafe(48)}\n"
         f"SV_DEVICE_API_KEY={secrets.token_urlsafe(24)}\n"
-        f"SV_DEMO_PASSWORD={pw}\n"
-        "SV_CORS_ORIGINS=http://localhost:5173,http://localhost:8080\n"
+        f"SV_DEMO_PASSWORD={env_value(pw)}\n"
+        "SV_CORS_ORIGINS=http://localhost:5173,http://localhost:8765\n"
         "# Dashboard offline demo sign-in: salted hash only (the plain password never reaches the browser)\n"
         f"VITE_SV_DEMO_AUTH={demo_auth_hash(pw)}\n"
         "# Kaggle API (optional, for python -m src.download_data)\nKAGGLE_USERNAME=\nKAGGLE_KEY=\n"

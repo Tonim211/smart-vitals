@@ -284,7 +284,7 @@ def create_app(settings: Settings | None = None, start_mqtt: bool | None = None)
         require_patient(body.patientId, clin)
         if not (mqtt and mqtt.publish_fault(body.patientId, body.type)):
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "MQTT broker not connected")
-        service.audit("fault", f"Fault injected for demo: {body.type}", clin.name, body.patientId)
+        service.audit("fault", f"Device test: {body.type}", clin.name, body.patientId)
         return {"sent": True}
 
     @app.get("/api/health", tags=["ops"])

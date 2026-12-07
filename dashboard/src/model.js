@@ -3,7 +3,7 @@
  *
  * JavaScript twin of src/features.py (stream_features) and src/export_model.py (predict_proba_json).
  * The model itself is models/smartvitals_model.json, exported by `python -m src.train` from the
- * HistGradientBoosting classifier trained on the Kaggle deterioration dataset (CC BY 4.0, simulated).
+ * HistGradientBoosting classifier trained on simulated patient data (dataset provenance and licence: data/DATA_CARD.md).
  * tests/test_model_parity.py runs this file under Node and checks it matches Python exactly.
  *
  * History entries: { ts: epoch ms, v: { hr, spo2, rr, sbp, dbp, temp } } — cleaned values

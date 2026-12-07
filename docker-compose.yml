@@ -1,7 +1,8 @@
 # Smart Vitals — full stack in one command:
 #   python -m app.make_env --password "<choose one>"     # once: creates the git-ignored .env
 #   docker compose up --build -d
-#   dashboard → http://localhost:8080     API → http://localhost:8000/docs
+#   dashboard → http://localhost:8765     API → http://localhost:8000/docs
+#   (port 8765 busy? set SV_DASHBOARD_PORT to another port in .env and run the up command again)
 # Configuration and secrets come from .env (never hard-coded here). See README → "Run with Docker".
 name: smart-vitals
 
@@ -25,7 +26,7 @@ services:
     environment:
       SV_MQTT_HOST: mqtt
       SV_DATABASE_URL: sqlite:////srv/data/smartvitals.db
-      SV_CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      SV_CORS_ORIGINS: http://localhost:${SV_DASHBOARD_PORT:-8765},http://localhost:5173
     volumes:
       - api-data:/srv/data                  # readings, alerts and audit survive restarts (R6)
     ports: ["8000:8000"]
@@ -54,7 +55,7 @@ services:
       args:
         VITE_SV_API_URL: http://localhost:8000
         VITE_SV_DEMO_AUTH: ${VITE_SV_DEMO_AUTH:-}
-    ports: ["8080:80"]
+    ports: ["${SV_DASHBOARD_PORT:-8765}:80"]   # host port configurable via .env
     depends_on: [api]
     restart: unless-stopped
     networks: [ward]
