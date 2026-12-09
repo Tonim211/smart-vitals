@@ -12,7 +12,7 @@ The system also puts every patient into a Low, Medium or High risk group (R1). T
 
 ## 2. Data preparation and handling bad readings
 
-I did not use any real patient data in this project. To train the model I used a public dataset by Masryo (2025) on Kaggle. It is fully simulated and shared under a CC BY 4.0 licence, so I give credit to the author. It has 10,000 hospital stays and 417,866 hourly readings. My download script also checks every file against the author's checksums. Nobody real is in the data, but I still followed the UK GDPR and Data Protection Act 2018 idea of keeping only what is needed (ICO, 2023). Passwords and keys are kept in a private .env file that git ignores, and never in the code (R7).
+I did not use any real patient data in this project. To train the model I used a public dataset by Masryo (2025) on Kaggle. It is fully simulated and shared under a CC BY 4.0 licence, so I give credit to the author. It has 10,000 hospital stays and 417,866 hourly readings. My download script also checks every file against the author's checksums. Nobody real is in the data, but I still followed the UK GDPR and Data Protection Act 2018 idea of keeping only what is needed (ICO, n.d.). Passwords and keys are kept in a private .env file that git ignores, and never in the code (R7).
 
 Before training I removed records that are physically impossible, for example where the diastolic blood pressure was higher than the systolic one. I also added some simple extra values like pulse pressure, mean arterial pressure and shock index, plus how much each vital changed over the last one hour and three hours.
 
@@ -62,7 +62,7 @@ I also did manual checks, like running the Docker setup on Windows and watching 
 
 ## 7. Ethics, privacy, security and sustainability
 
-The biggest tension is privacy against safety. Watching patients every minute can save lives, but it collects far more health data than a check every four hours. Health data is special category data under UK GDPR, so a real hospital would need a data protection impact assessment, a clear lawful basis and short retention (ICO, 2023). My prototype only uses simulated data, numbers patients instead of naming them, and stores only the vitals the model needs.
+The biggest tension is privacy against safety. Watching patients every minute can save lives, but it collects far more health data than a check every four hours. Health data is special category data under UK GDPR, so a real hospital would need a data protection impact assessment, a clear lawful basis and short retention (ICO, n.d.). My prototype only uses simulated data, numbers patients instead of naming them, and stores only the vitals the model needs.
 
 Security matters because health records are valuable to attackers. I used hashed passwords, short tokens, account lockout, role based access and an audit log, following OWASP (2021). One weak point is that MQTT inside Docker runs without encryption, so a real setup needs TLS everywhere.
 
@@ -78,7 +78,7 @@ Smart Vitals meets all eleven requirements. It watches patients every minute, ca
 
 Data Protection Act 2018, c. 12. Available at: https://www.legislation.gov.uk/ukpga/2018/12/contents (Accessed: 8 December 2026).
 
-Information Commissioner's Office (2023) *Guidance on AI and data protection*. Available at: https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/artificial-intelligence/ (Accessed: 6 December 2026).
+Information Commissioner's Office (n.d.) *UK GDPR guidance and resources*. Available at: https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/ (Accessed: 9 December 2026).
 
 Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q. and Liu, T.-Y. (2017) 'LightGBM: a highly efficient gradient boosting decision tree', *Advances in Neural Information Processing Systems*, 30, pp. 3146-3154.
 
