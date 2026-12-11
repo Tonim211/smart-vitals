@@ -26,7 +26,7 @@ Status as of 7 December 2026. "Done" means the feature works in the running syst
 | 2. Working end-to-end system | Done | `simulator/`, `app/`, `dashboard/`, `models/`, `src/`, `docker-compose.yml` |
 | 3. Ethics, security, privacy, sustainability and societal implications | Done | `docs/ethics-security-checklist.md` |
 | 4. Test evidence with accuracy, precision, recall, F1 and confusion matrix | Done | `docs/test-plan.md`, `docs/results/`, `tests/` |
-| 5. Technical report with Harvard referencing | **Outline only** | `report/report-outline.md`. The full report still needs writing. |
+| 5. Technical report with Harvard referencing | Done | `report/Smart-Vitals-Technical-Report.docx`, `report/report.md` |
 | 6. 10-minute presentation and live demonstration | Plan done, rehearsal to do | `docs/presentation-plan.md` |
 
 ## Data and modelling standards
@@ -55,4 +55,4 @@ Status as of 7 December 2026. "Done" means the feature works in the running syst
 | `docs/ethics-security-checklist.md`, `docs/test-plan.md` | Done |
 | `docs/results/progress-log.md` | Done |
 | `docs/pitch-feedback.md` | **Template**: add the feedback you received at your pitch |
-| `report/` | **Outline only** |
+| `report/` | Done |

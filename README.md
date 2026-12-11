@@ -2,6 +2,8 @@
 
 Smart Vitals is a patient monitoring system built for MedLink Community Health Trust as my CMS22301 project. Wearables stream vital signs every minute, a trained model rates each reading Normal, Warning or Critical, and the assigned clinician is alerted as soon as a patient starts to deteriorate.
 
+**Technical report:** [Smart-Vitals-Technical-Report.docx](report/Smart-Vitals-Technical-Report.docx) (Word, with cover page, figures and clickable references) and [report.md](report/report.md). See section 8 below.
+
 ## 1. Project overview and clinical context
 
 On most wards, vital signs are taken by hand every few hours and scored with NEWS2 (Royal College of Physicians, 2017). Patients can deteriorate between checks unnoticed, and frequent false alarms teach staff to tune them out.
@@ -17,11 +19,7 @@ All data is simulated. No real patient data is used anywhere.
 
 ## 2. System architecture and technology
 
-```
-Wearables ──► Gateway (edge) ──MQTT──► Mosquitto ──► FastAPI API ──► SQLite
-                 │  buffers + NEWS2                     │
-                 │  fallback when offline               └── REST + WebSocket ──► React dashboard
-```
+![How one reading moves through the four containers](report/figures/fig1_architecture.png)
 
 | Layer | Technology | Role |
 |---|---|---|
@@ -72,7 +70,7 @@ To run without Docker, start `simulator.dev_broker`, `uvicorn app.main:app`, `si
 | `notebooks/` | Model walkthrough |
 | `data/DATA_CARD.md` | Dataset source and licence |
 | `docs/` | ADRs, design, approaches, ethics, tests, results |
-| `report/` | Report outline |
+| `report/` | Technical report (Word and Markdown), its seven figures and `make_figures.py` |
 
 ## 5. Data, machine learning and clinical safety
 
@@ -89,7 +87,11 @@ To run without Docker, start `simulator.dev_broker`, `uvicorn app.main:app`, `si
 | False Critical alerts per patient per day | 2.80 | 0.70 |
 | Macro F1 | 0.50 | 0.63 |
 
-`python -m src.train` reproduces everything. Confusion matrices and charts are in `docs/results/`.
+![Macro F1 and Critical recall for each model on unseen test patients](report/figures/fig3_model_comparison.png)
+
+![Share of deteriorations already flagged Critical, hours before the event](report/figures/fig5_lead_time.png)
+
+`python -m src.train` reproduces the model and `docs/results/`. `python report/make_figures.py . report/figures` redraws the report's figures from the saved results.
 
 **Bad sensor data (R9).** Duplicates are dropped, impossible values rejected, late readings reordered, frozen sensors flagged, and missing vitals give a partial score, not a false alarm. One alert per episode limits alarm fatigue, and results are checked for fairness by sex and age.
 
@@ -115,7 +117,7 @@ python -m pytest -v          # all 66 tests
 python -m pytest -v -k r09   # the R9 tests only
 ```
 
-`docs/test-plan.md` maps each test to its requirement (T7 to T10 cover R9). The latest run is in `docs/results/test-run.txt`.
+`docs/test-plan.md` maps each test to its requirement (T7 to T10 cover R9), and Appendix A of the report is the requirements success matrix. The latest run is in `docs/results/test-run.txt`. A bug found in manual testing, where a restarted gateway reused message IDs and its readings were dropped as duplicates, is fixed and has its own test.
 
 ## 7. Security, UK GDPR and ethics
 
@@ -126,6 +128,18 @@ python -m pytest -v -k r09   # the R9 tests only
 - **Privacy.** Simulated data only, numbered patients, and only the vitals the model needs are stored.
 
 Ethics, privacy, sustainability and fairness are argued with sources in `docs/ethics-security-checklist.md`.
+
+## 8. Technical report
+
+The report for Output 5 is in `report/`. The Word file is the version to read and submit.
+
+| Part | What it covers |
+|---|---|
+| Cover page | Student, module, teacher, date and the link to this repository |
+| Sections 1 to 8 | Overview, data and labels, model comparison, architecture, dashboard and security, testing, ethics, conclusion |
+| Figures 1 to 7 | Model comparison, class balance, lead time, confusion matrix, top model inputs, architecture, recall by age group |
+| References | Harvard style. Each citation links to its reference and each reference links back to where it is used |
+| Appendix A | Requirements success matrix, R1 to R11 with results and test IDs |
 
 ## References
 

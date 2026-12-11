@@ -27,7 +27,7 @@ Open http://localhost:8765 and sign in as **tonim** with the password **tonim 12
 | Training data and licence | `data/DATA_CARD.md` |
 | Model walkthrough | `notebooks/01_first_model.ipynb` |
 | Assumptions | `docs/assumptions.md` |
-| Output 5, report | `report/` |
+| Output 5, technical report | `report/Smart-Vitals-Technical-Report.docx` (also `report/report.md`) |
 | Output 6, presentation and demo plan | `docs/presentation-plan.md` |
 | How the project developed | `docs/results/progress-log.md` |
 
