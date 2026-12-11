@@ -1,6 +1,6 @@
 # Smart Vitals: Intelligent Patient Monitoring System for MedLink Community Health Trust
 
-**Module:** CMS22301 · **Student:** Mirazur Rahman Tonim (98172524) · **Clinician demo user:** tonim · **Date:** 11 December 2026
+**Module:** CMS22301 · **Student:** Mirazur Rahman Tonim (98172524) · **Clinician demo user:** tonim · **Date:** 11 December 2026 · **GitHub:** https://github.com/Tonim211/smart-vitals
 
 ## 1. Introduction and system overview
 
